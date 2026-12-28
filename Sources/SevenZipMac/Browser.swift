@@ -248,7 +248,9 @@ final class Browser: ObservableObject {
                     }))
                 } else {
                     self.entries = []
-                    self.dialog = .info("无法打开压缩包", SevenZip.tail(result.output))
+                    self.dialog = .info(
+                        "无法打开压缩包",
+                        "“\(url.lastPathComponent)” 不是压缩包，或者文件已损坏。\n\n\(SevenZip.tail(result.output))")
                 }
             }
         }
