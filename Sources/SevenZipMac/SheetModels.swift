@@ -102,6 +102,8 @@ struct AddOptions {
     var encryptNames: Bool
     var updateMode: UpdateMode
     var addingToExisting: Bool
+    /// 跳过 macOS 元数据：.DS_Store、__MACOSX
+    var skipMacMetadata: Bool = true
 }
 
 enum Sheet: Identifiable {

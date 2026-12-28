@@ -15,6 +15,10 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
     }
 
     func applicationDidFinishLaunching(_ notification: Notification) {
+        // 调试用：SZ_APPEARANCE=dark|light 强制外观，便于截图与检查深色模式
+        if let mode = ProcessInfo.processInfo.environment["SZ_APPEARANCE"] {
+            NSApp.appearance = NSAppearance(named: mode == "dark" ? .darkAqua : .aqua)
+        }
         scheduleSnapshotIfNeeded()
         guard let browser = AppDelegate.browser, let first = pending.first else { return }
         browser.navigate(to: first.path)
@@ -58,6 +62,28 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
             case "about": browser.showAbout()
             case "rename": browser.beginRename()
             case "copymove": browser.beginCopyMove(isMove: false)
+            case "testadd":
+                // 端到端：对 SZ_SRC 指定的文件/文件夹压缩成 SZ_DST
+                let env = ProcessInfo.processInfo.environment
+                if let src = env["SZ_SRC"] {
+                    let source = URL(fileURLWithPath: src)
+                    let archive = URL(fileURLWithPath: env["SZ_DST"] ?? "/tmp/mac_test.7z")
+                    let options = AddOptions(
+                        sources: [source], baseDir: source.deletingLastPathComponent(),
+                        archive: archive, format: "7z", level: 5, method: "LZMA2",
+                        dictionary: "16m", wordSize: 64, solid: "on", threads: 4,
+                        password: "", encryptNames: false, updateMode: .replace,
+                        addingToExisting: false, skipMacMetadata: browser.skipMacMetadata)
+                    browser.performAdd(options)
+                }
+            case "testextract":
+                let env = ProcessInfo.processInfo.environment
+                if let archive = env["SZ_ARCH"], let out = env["SZ_OUT"] {
+                    browser.performExtract(
+                        archive: URL(fileURLWithPath: archive), items: [],
+                        destination: URL(fileURLWithPath: out),
+                        overwrite: .overwrite, password: "", eliminateDuplicate: false)
+                }
             case "extractrun":
                 if case .archive(let archive, _) = browser.location {
                     browser.performExtract(archive: archive, items: [], destination: URL(fileURLWithPath: "/tmp/out_extract"), overwrite: .overwrite, password: "", eliminateDuplicate: false)

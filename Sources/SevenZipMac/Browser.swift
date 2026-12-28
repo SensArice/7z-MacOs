@@ -26,6 +26,8 @@ final class Browser: ObservableObject {
     @Published var showGrid: Bool { didSet { defaults.set(showGrid, forKey: "showGrid") } }
     @Published var showIcons: Bool { didSet { defaults.set(showIcons, forKey: "showIcons") } }
     @Published var confirmDelete: Bool { didSet { defaults.set(confirmDelete, forKey: "confirmDelete") } }
+    /// 压缩时默认跳过 macOS 元数据（.DS_Store、__MACOSX），可在选项里关掉
+    @Published var skipMacMetadata: Bool { didSet { defaults.set(skipMacMetadata, forKey: "skipMacMetadata") } }
     @Published var visibleColumns: Set<Column> {
         didSet {
             defaults.set(visibleColumns.map(\.rawValue), forKey: "visibleColumns")
@@ -49,6 +51,7 @@ final class Browser: ObservableObject {
         showGrid = UserDefaults.standard.object(forKey: "showGrid") as? Bool ?? false
         showIcons = UserDefaults.standard.object(forKey: "showIcons") as? Bool ?? true
         confirmDelete = UserDefaults.standard.object(forKey: "confirmDelete") as? Bool ?? true
+        skipMacMetadata = UserDefaults.standard.object(forKey: "skipMacMetadata") as? Bool ?? true
         if let stored = UserDefaults.standard.array(forKey: "visibleColumns") as? [String] {
             let cols = Set(stored.compactMap { Column(rawValue: $0) })
             visibleColumns = cols.isEmpty ? Set(Column.allCases) : cols

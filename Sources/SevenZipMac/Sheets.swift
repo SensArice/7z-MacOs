@@ -236,6 +236,7 @@ struct OptionsView: View {
                     Toggle("显示网格线", isOn: $browser.showGrid)
                         .toggleStyle(.checkbox)
                     Toggle("删除时确认", isOn: $browser.confirmDelete)
+                Toggle("压缩时跳过 .DS_Store 和 __MACOSX", isOn: $browser.skipMacMetadata)
                         .toggleStyle(.checkbox)
                     Text("提示：按 Backspace 返回上级，按 Return 打开选中项。")
                         .font(.system(size: 11))

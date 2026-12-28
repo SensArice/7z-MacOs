@@ -219,6 +219,11 @@ struct AddDialog: View {
                             .disabled(password.isEmpty)
                     }
                 }
+
+                DialogRow(label: "") {
+                    Toggle("跳过 macOS 元数据（.DS_Store、__MACOSX）", isOn: $browser.skipMacMetadata)
+                        .toggleStyle(.checkbox)
+                }
             }
             .padding(.horizontal, 18)
 
@@ -272,7 +277,8 @@ struct AddDialog: View {
             password: password,
             encryptNames: encryptNames,
             updateMode: updateMode,
-            addingToExisting: model.addingToExisting
+            addingToExisting: model.addingToExisting,
+            skipMacMetadata: browser.skipMacMetadata
         )
         browser.sheet = nil
         browser.performAdd(options)

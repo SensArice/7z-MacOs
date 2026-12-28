@@ -314,7 +314,16 @@ final class ZipTask: ObservableObject, Identifiable {
         var buffer = ""
         pipe.fileHandleForReading.readabilityHandler = { handle in
             let data = handle.availableData
-            guard !data.isEmpty else { return }
+            if data.isEmpty {
+                // 进程结束后管道会一直以空数据回调，不清掉 handler 会把 CPU 跑满
+                handle.readabilityHandler = nil
+                let rest = buffer.trimmingCharacters(in: .whitespacesAndNewlines)
+                buffer = ""
+                if !rest.isEmpty {
+                    DispatchQueue.main.async { task.receive(rest) }
+                }
+                return
+            }
             buffer += String(decoding: data, as: UTF8.self)
             buffer = buffer.replacingOccurrences(of: "\u{08}", with: " ")
             while let idx = buffer.firstIndex(where: { $0 == "\n" || $0 == "\r" }) {
@@ -328,6 +337,7 @@ final class ZipTask: ObservableObject, Identifiable {
         }
 
         process.terminationHandler = { proc in
+            pipe.fileHandleForReading.readabilityHandler = nil
             DispatchQueue.main.async {
                 task.finish(proc.terminationStatus)
                 task.onFinish?(task)

@@ -63,6 +63,11 @@ extension Browser {
         args.append("-mmt=\(o.threads)")
         args.append("-y")
         args.append("-bsp1")
+        if o.skipMacMetadata {
+            // macOS 上到处是这些元数据，默认不进包
+            args.append("-xr!.DS_Store")
+            args.append("-xr!__MACOSX")
+        }
         if !o.password.isEmpty {
             args.append("-p\(o.password)")
             if o.format == "7z" && o.encryptNames { args.append("-mhe=on") }
