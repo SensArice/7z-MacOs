@@ -18,6 +18,8 @@ Compression core: 7-Zip official source in the `7zip` submodule (tag `26.06`). N
 
 ![Options](docs/screenshots/选项.png)
 
+![Dark mode](docs/screenshots/深色模式.png)
+
 ## Features
 
 **Browsing**
@@ -124,6 +126,8 @@ macOS 上的 7-Zip 图形界面：用 SwiftUI 复刻 Windows 版 7-Zip 文件管
 | ![添加](docs/screenshots/添加压缩包.png) | ![提取](docs/screenshots/提取.png) |
 
 ![选项](docs/screenshots/选项.png)
+
+![深色模式](docs/screenshots/深色模式.png)
 
 ## 功能
 
