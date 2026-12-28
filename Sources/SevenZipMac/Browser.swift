@@ -26,8 +26,10 @@ final class Browser: ObservableObject {
     @Published var showGrid: Bool { didSet { defaults.set(showGrid, forKey: "showGrid") } }
     @Published var showIcons: Bool { didSet { defaults.set(showIcons, forKey: "showIcons") } }
     @Published var confirmDelete: Bool { didSet { defaults.set(confirmDelete, forKey: "confirmDelete") } }
-    /// 压缩时默认跳过 macOS 元数据（.DS_Store、__MACOSX），可在选项里关掉
-    @Published var skipMacMetadata: Bool { didSet { defaults.set(skipMacMetadata, forKey: "skipMacMetadata") } }
+    /// 压缩时要跳过的 macOS 元数据类型，默认只勾最常见的 .DS_Store 与 __MACOSX
+    @Published var macJunkToSkip: Set<MacJunk> {
+        didSet { defaults.set(macJunkToSkip.map(\.rawValue), forKey: "macJunkToSkip") }
+    }
     @Published var visibleColumns: Set<Column> {
         didSet {
             defaults.set(visibleColumns.map(\.rawValue), forKey: "visibleColumns")
@@ -51,7 +53,13 @@ final class Browser: ObservableObject {
         showGrid = UserDefaults.standard.object(forKey: "showGrid") as? Bool ?? false
         showIcons = UserDefaults.standard.object(forKey: "showIcons") as? Bool ?? true
         confirmDelete = UserDefaults.standard.object(forKey: "confirmDelete") as? Bool ?? true
-        skipMacMetadata = UserDefaults.standard.object(forKey: "skipMacMetadata") as? Bool ?? true
+        if let stored = UserDefaults.standard.array(forKey: "macJunkToSkip") as? [String] {
+            macJunkToSkip = Set(stored.compactMap(MacJunk.init(rawValue:)))
+        } else if UserDefaults.standard.object(forKey: "skipMacMetadata") as? Bool == false {
+            macJunkToSkip = []            // 老版本关过就用关的状态
+        } else {
+            macJunkToSkip = MacJunk.defaultSelection
+        }
         if let stored = UserDefaults.standard.array(forKey: "visibleColumns") as? [String] {
             let cols = Set(stored.compactMap { Column(rawValue: $0) })
             visibleColumns = cols.isEmpty ? Set(Column.allCases) : cols
@@ -163,12 +171,14 @@ final class Browser: ObservableObject {
 
     private static func readFolder(_ url: URL) -> [Entry] {
         let fm = FileManager.default
-        guard let urls = try? fm.contentsOfDirectory(at: url, includingPropertiesForKeys: Array(resourceKeys), options: []) else {
-            return []
-        }
+        // 注意：Foundation 的目录枚举（contentsOfDirectory 两种重载）在 macOS 上会
+        // 跳过 AppleDouble（._*）文件，而 Windows 版 7-Zip 会把它们列出来，
+        // 所以这里直接用 POSIX readdir 枚举。
+        let names = Self.posixDirectoryNames(url.path)
         var result: [Entry] = []
-        result.reserveCapacity(urls.count)
-        for u in urls {
+        result.reserveCapacity(names.count)
+        for name in names {
+            let u = url.appendingPathComponent(name)
             guard let values = try? u.resourceValues(forKeys: resourceKeys) else { continue }
             let isDir = values.isDirectory ?? false
             let isLink = values.isSymbolicLink ?? false
@@ -198,6 +208,23 @@ final class Browser: ObservableObject {
             ))
         }
         return result
+    }
+
+    /// 用 POSIX readdir 读目录，绕开 Foundation 对 ._*（AppleDouble）的隐藏。
+    private static func posixDirectoryNames(_ path: String) -> [String] {
+        guard let dir = opendir(path) else { return [] }
+        defer { closedir(dir) }
+        var names: [String] = []
+        while let ent = readdir(dir) {
+            let name = withUnsafePointer(to: ent.pointee.d_name) { ptr in
+                ptr.withMemoryRebound(to: CChar.self, capacity: Int(MAXPATHLEN)) {
+                    String(cString: $0)
+                }
+            }
+            if name == "." || name == ".." || name.isEmpty { continue }
+            names.append(name)
+        }
+        return names
     }
 
     private func loadArchive(_ url: URL, inner: String, token: UUID) {

@@ -264,20 +264,18 @@ final class ZipTask: ObservableObject, Identifiable {
 
     /// 解析 " 45% 12 - name" 这类进度行
     static func parseProgress(_ line: String) -> (Int, String?)? {
-        guard let pctIndex = line.lastIndex(of: "%") else { return nil }
+        // 只认行首的 " 45%" 形式：文件名里也可能带 %，用 lastIndex 会把它当成进度，
+        // 于是名字里含 % 的文件一出现，进度就跳到错误的值、名字也被截断。
+        var i = line.startIndex
+        while i < line.endIndex, line[i] == " " { i = line.index(after: i) }
         var digits = ""
-        var idx = pctIndex
-        while idx > line.startIndex {
-            let prev = line.index(before: idx)
-            let ch = line[prev]
-            if ch.isNumber {
-                digits = String(ch) + digits
-                idx = prev
-            } else {
-                break
-            }
+        while i < line.endIndex, line[i].isNumber, digits.count < 3 {
+            digits.append(line[i])
+            i = line.index(after: i)
         }
-        guard let pct = Int(digits), pct >= 0, pct <= 100 else { return nil }
+        guard !digits.isEmpty, i < line.endIndex, line[i] == "%",
+              let pct = Int(digits), pct >= 0, pct <= 100 else { return nil }
+        let pctIndex = i
 
         var rest = String(line[line.index(after: pctIndex)...]).trimmingCharacters(in: .whitespaces)
         var item: String?
@@ -311,29 +309,39 @@ final class ZipTask: ObservableObject, Identifiable {
         process.standardOutput = pipe
         process.standardError = pipe
 
-        var buffer = ""
+        // 按字节缓冲、只在完整行上做 UTF-8 解码：逐块解码会把跨块的多字节汉字
+        // 切成替换字符，进度里的中文文件名就变成乱码。
+        var pending = Data()
         pipe.fileHandleForReading.readabilityHandler = { handle in
             let data = handle.availableData
             if data.isEmpty {
                 // 进程结束后管道会一直以空数据回调，不清掉 handler 会把 CPU 跑满
                 handle.readabilityHandler = nil
-                let rest = buffer.trimmingCharacters(in: .whitespacesAndNewlines)
-                buffer = ""
+                let rest = String(decoding: pending, as: UTF8.self)
+                    .trimmingCharacters(in: .whitespacesAndNewlines)
+                pending = Data()
                 if !rest.isEmpty {
                     DispatchQueue.main.async { task.receive(rest) }
                 }
                 return
             }
-            buffer += String(decoding: data, as: UTF8.self)
-            buffer = buffer.replacingOccurrences(of: "\u{08}", with: " ")
-            while let idx = buffer.firstIndex(where: { $0 == "\n" || $0 == "\r" }) {
-                let line = String(buffer[..<idx])
-                buffer = String(buffer[buffer.index(after: idx)...])
+            // 7z 的进度是用退格（0x08）原地刷新的，整段进度里没有换行。
+            // 不把退格当分隔符，几十次刷新就会粘成一整行，界面上出现
+            // “1 + 名字…99% 1 + 名字” 这种叠字。这里把退格换成换行，
+            // 每次刷新单独成行，空格填充行在下面会被丢掉。
+            var bytes = [UInt8](data)
+            for i in bytes.indices where bytes[i] == 0x08 { bytes[i] = 0x0A }
+            pending.append(contentsOf: bytes)
+            while let idx = pending.firstIndex(where: { $0 == 0x0A || $0 == 0x0D }) {
+                let lineData = pending[pending.startIndex..<idx]
+                pending = Data(pending[pending.index(after: idx)...])
+                var line = String(decoding: lineData, as: UTF8.self)
+                line = line.replacingOccurrences(of: "\u{08}", with: " ")
                 if !line.trimmingCharacters(in: .whitespaces).isEmpty {
                     DispatchQueue.main.async { task.receive(line) }
                 }
             }
-            if buffer.count > 8192 { buffer = String(buffer.suffix(2048)) }
+            if pending.count > 8192 { pending = Data(pending.suffix(2048)) }
         }
 
         process.terminationHandler = { proc in

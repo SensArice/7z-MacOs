@@ -220,9 +220,28 @@ struct AddDialog: View {
                     }
                 }
 
-                DialogRow(label: "") {
-                    Toggle("跳过 macOS 元数据（.DS_Store、__MACOSX）", isOn: $browser.skipMacMetadata)
-                        .toggleStyle(.checkbox)
+                HStack(alignment: .top, spacing: 8) {
+                    Text("跳过:")
+                        .font(.system(size: 12))
+                        .foregroundColor(.secondary)
+                        .frame(width: 92, alignment: .trailing)
+                        .padding(.top, 2)
+                    LazyVGrid(columns: [GridItem(.fixed(160), alignment: .leading),
+                                        GridItem(.fixed(160), alignment: .leading)],
+                              alignment: .leading, spacing: 5) {
+                        ForEach(MacJunk.allCases) { junk in
+                            Toggle(junk.title, isOn: Binding(
+                                get: { browser.macJunkToSkip.contains(junk) },
+                                set: { on in
+                                    if on { browser.macJunkToSkip.insert(junk) }
+                                    else { browser.macJunkToSkip.remove(junk) }
+                                }
+                            ))
+                            .toggleStyle(.checkbox)
+                            .help(junk.note)
+                        }
+                    }
+                    Spacer(minLength: 0)
                 }
             }
             .padding(.horizontal, 18)
@@ -278,7 +297,7 @@ struct AddDialog: View {
             encryptNames: encryptNames,
             updateMode: updateMode,
             addingToExisting: model.addingToExisting,
-            skipMacMetadata: browser.skipMacMetadata
+            excludes: MacJunk.allCases.filter { browser.macJunkToSkip.contains($0) }.map(\.pattern)
         )
         browser.sheet = nil
         browser.performAdd(options)

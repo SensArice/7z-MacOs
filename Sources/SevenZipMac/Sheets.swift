@@ -236,11 +236,37 @@ struct OptionsView: View {
                     Toggle("显示网格线", isOn: $browser.showGrid)
                         .toggleStyle(.checkbox)
                     Toggle("删除时确认", isOn: $browser.confirmDelete)
-                Toggle("压缩时跳过 .DS_Store 和 __MACOSX", isOn: $browser.skipMacMetadata)
                         .toggleStyle(.checkbox)
                     Text("提示：按 Backspace 返回上级，按 Return 打开选中项。")
                         .font(.system(size: 11))
                         .foregroundColor(.secondary)
+                }
+                .frame(maxWidth: .infinity, alignment: .leading)
+                .padding(6)
+            }
+
+            GroupBox("压缩时默认跳过") {
+                VStack(alignment: .leading, spacing: 6) {
+                    Text("每项单独生效，勾选结果会记住；默认只勾最常见的两项。")
+                        .font(.system(size: 11))
+                        .foregroundColor(.secondary)
+                    ForEach(MacJunk.allCases) { junk in
+                        Toggle(isOn: Binding(
+                            get: { browser.macJunkToSkip.contains(junk) },
+                            set: { on in
+                                if on { browser.macJunkToSkip.insert(junk) }
+                                else { browser.macJunkToSkip.remove(junk) }
+                            }
+                        )) {
+                            VStack(alignment: .leading, spacing: 1) {
+                                Text(junk.title)
+                                Text(junk.note)
+                                    .font(.system(size: 10))
+                                    .foregroundColor(.secondary)
+                            }
+                        }
+                        .toggleStyle(.checkbox)
+                    }
                 }
                 .frame(maxWidth: .infinity, alignment: .leading)
                 .padding(6)

@@ -25,7 +25,7 @@ macOS 上的 7-Zip 图形界面，用 SwiftUI 复刻 Windows 版 7-Zip 文件管
 **压缩包操作**
 
 - 添加 / 更新：`a` / `u`，格式（7z、zip、tar、gz、bz2、xz、wim、tar.gz 等）、压缩级别、方法（LZMA2/LZMA/PPMd/BZip2/Deflate/Deflate64/Copy）、字典大小、单词大小、固实块、线程数、加密（`-p` + `-mhe=on` 加密文件名）。
-- **默认跳过 macOS 元数据**：压缩时自动排除 `.DS_Store` 和 `__MACOSX`（`-xr!.DS_Store -xr!__MACOSX`），对话框里可临时取消，选项里可改默认值。
+- **macOS 垃圾按类型单独开关**：`.DS_Store`、`__MACOSX`、`._*`（AppleDouble）、`.Spotlight-V100`、`.Trashes`、`.fseventsd`、`.TemporaryItems`、`.apdisk` 各自一个勾选框（压缩对话框与选项里都能勾），勾选结果会记住；默认只勾最常见的 `.DS_Store` 与 `__MACOSX`，其余保留。勾选后按 `-xr!<模式>` 逐条传给 7zz。
 - 提取：`x`，输出目录、覆盖策略（覆盖/跳过/重命名/自动重命名）、密码、仅提取所选条目。
 - 测试：`t`，列出错误条目。
 - 删除（包内 `d`）、重命名（`rn`）、复制/移动（解包到临时目录 → 重新打包，移动时删除原条目）。

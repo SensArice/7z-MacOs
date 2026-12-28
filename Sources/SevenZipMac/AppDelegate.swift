@@ -73,7 +73,8 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
                         archive: archive, format: "7z", level: 5, method: "LZMA2",
                         dictionary: "16m", wordSize: 64, solid: "on", threads: 4,
                         password: "", encryptNames: false, updateMode: .replace,
-                        addingToExisting: false, skipMacMetadata: browser.skipMacMetadata)
+                        addingToExisting: false,
+                        excludes: MacJunk.allCases.filter { browser.macJunkToSkip.contains($0) }.map(\.pattern))
                     browser.performAdd(options)
                 }
             case "testextract":

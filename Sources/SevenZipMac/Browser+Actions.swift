@@ -63,10 +63,8 @@ extension Browser {
         args.append("-mmt=\(o.threads)")
         args.append("-y")
         args.append("-bsp1")
-        if o.skipMacMetadata {
-            // macOS 上到处是这些元数据，默认不进包
-            args.append("-xr!.DS_Store")
-            args.append("-xr!__MACOSX")
+        for pattern in o.excludes {
+            args.append("-xr!\(pattern)")
         }
         if !o.password.isEmpty {
             args.append("-p\(o.password)")
@@ -355,7 +353,7 @@ extension Browser {
         } else {
             items.append(MenuAction(title: "打开", enabled: hasSelection, handler: openFirst))
             items.append(.sep)
-            items.append(MenuAction(title: "添加到压缩包…", enabled: hasSelection, handler: { [weak self] in self?.beginAdd() }))
+            items.append(MenuAction(title: "添加到压缩包…", enabled: true, handler: { [weak self] in self?.beginAdd() }))
             items.append(MenuAction(title: "提取…", enabled: selectedArchives.count == 1, handler: { [weak self] in self?.beginExtract() }))
             items.append(MenuAction(title: "测试", enabled: selectedArchives.count == 1, handler: { [weak self] in self?.testSelected() }))
             items.append(.sep)
