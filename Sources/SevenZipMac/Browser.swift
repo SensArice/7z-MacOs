@@ -130,6 +130,8 @@ final class Browser: ObservableObject {
     var canDelete: Bool { !selection.isEmpty }
     var canInfo: Bool { isArchive || !selection.isEmpty }
     var canEditArchive: Bool { isArchive && !selection.isEmpty }
+    /// 复制/移动：压缩包内是 7zz 的活，磁盘上是真正的文件操作，两边都要亮
+    var canCopyMove: Bool { (isArchive || folderURL != nil) && !selection.isEmpty }
     var canRename: Bool { selection.count == 1 }
 
     var selectedEntries: [Entry] {

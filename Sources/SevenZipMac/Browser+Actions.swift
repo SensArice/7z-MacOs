@@ -228,10 +228,104 @@ extension Browser {
     // MARK: 压缩包内复制 / 移动
 
     func beginCopyMove(isMove: Bool) {
-        guard case .archive(let archive, let inner) = location else { return }
         let items = selectedEntries
         guard !items.isEmpty else { return }
-        sheet = .copyMove(CopyMoveModel(entries: items, isMove: isMove, archive: archive, currentInner: inner))
+        if case .archive(let archive, let inner) = location {
+            sheet = .copyMove(CopyMoveModel(entries: items, isMove: isMove, archive: archive, currentInner: inner))
+            return
+        }
+        // 文件系统视图：Windows 版这两个按钮在磁盘上是灰的（那边复制移动交给资源管理器），
+        // macOS 上没有资源管理器可用，这里直接做，跟 Finder 一样先选目标文件夹。
+        guard folderURL != nil else { return }
+        let panel = NSOpenPanel()
+        panel.canChooseFiles = false
+        panel.canChooseDirectories = true
+        panel.allowsMultipleSelection = false
+        panel.canCreateDirectories = true
+        panel.prompt = isMove ? L("移动到这里", "Move Here") : L("复制到这里", "Copy Here")
+        panel.message = isMove
+            ? L("选择要把选中项目移动到的文件夹", "Choose the folder to move the selected items into")
+            : L("选择要把选中项目复制到的文件夹", "Choose the folder to copy the selected items into")
+        guard panel.runModal() == .OK, let dest = panel.url else { return }
+        startFileTransfer(items: items, to: dest, isMove: isMove, overwrite: false)
+    }
+
+    /// 文件系统视图下的复制/移动。压缩包内部的走 CopyMoveModel，那条路是交给 7zz 干的。
+    func startFileTransfer(items: [Entry], to folder: URL, isMove: Bool, overwrite: Bool) {
+        let fm = FileManager.default
+        let sources: [URL] = items.compactMap(\.url)
+        guard !sources.isEmpty else { return }
+        if !overwrite {
+            let conflicts = sources.filter {
+                fm.fileExists(atPath: folder.appendingPathComponent($0.lastPathComponent).path)
+            }
+            if !conflicts.isEmpty {
+                let names = conflicts.prefix(3).map(\.lastPathComponent).joined(separator: "、")
+                let extra = conflicts.count > 3 ? LF("…等 %d 个", "…and %d more", conflicts.count) : ""
+                dialog = DialogPayload(
+                    title: L("目标位置已有同名项目", "Items with the same name already exist"),
+                    message: LF("“%@%@” 已经存在于目标文件夹。\n\n替换：覆盖目标位置的同名项目；跳过：保留目标位置的内容，不复制也不移动这些冲突项。",
+                                "“%@%@” already exists in the destination folder.\n\nReplace overwrites them; Skip keeps what is already there and leaves those items alone.",
+                                names as NSString, extra as NSString),
+                    buttons: [
+                        DialogButton(title: L("替换", "Replace"), role: nil, action: { [weak self] in
+                            self?.startFileTransfer(items: items, to: folder, isMove: isMove, overwrite: true)
+                        }),
+                        DialogButton.cancel()
+                    ])
+                return
+            }
+        }
+        runFileTransfer(sources: sources, to: folder, isMove: isMove)
+    }
+
+    private func runFileTransfer(sources: [URL], to folder: URL, isMove: Bool) {
+        let fm = FileManager.default
+        let task = ZipTask(title: isMove ? L("正在移动文件", "Moving files") : L("正在复制文件", "Copying files"))
+        let flag = CancelFlag()
+        task.cancelHandler = { flag.cancel() }
+        task.detail = sources.first?.lastPathComponent ?? ""
+        currentTask = task
+        sheet = .task(task)
+        let total = max(1, sources.count)
+
+        DispatchQueue.global(qos: .userInitiated).async { [weak self] in
+            var failures: [String] = []
+            for (index, src) in sources.enumerated() {
+                if flag.isCancelled { break }
+                DispatchQueue.main.async {
+                    task.detail = src.lastPathComponent
+                    task.percent = Double(index) / Double(total)
+                }
+                let dst = folder.appendingPathComponent(src.lastPathComponent)
+                do {
+                    if fm.fileExists(atPath: dst.path) { try fm.removeItem(at: dst) }
+                    if isMove {
+                        try fm.moveItem(at: src, to: dst)
+                    } else {
+                        try fm.copyItem(at: src, to: dst)
+                    }
+                } catch {
+                    failures.append("\(src.lastPathComponent): \(error.localizedDescription)")
+                }
+            }
+            let cancelled = flag.isCancelled
+            DispatchQueue.main.async {
+                guard let self else { return }
+                task.percent = 1
+                task.finished = Date()
+                if cancelled {
+                    task.state = .cancelled
+                } else if failures.isEmpty {
+                    task.state = .succeeded
+                } else {
+                    task.state = .failed
+                    task.lastError = failures.prefix(6).joined(separator: "\n")
+                }
+                self.selection = []
+                self.reload()
+            }
+        }
     }
 
     func performCopyMove(_ model: CopyMoveModel, destination: String) {
@@ -360,6 +454,9 @@ extension Browser {
             items.append(MenuAction(title: L("添加到压缩包…", "Add to archive…"), enabled: true, handler: { [weak self] in self?.beginAdd() }))
             items.append(MenuAction(title: L("提取…", "Extract…"), enabled: selectedArchives.count == 1, handler: { [weak self] in self?.beginExtract() }))
             items.append(MenuAction(title: L("测试", "Test"), enabled: selectedArchives.count == 1, handler: { [weak self] in self?.testSelected() }))
+            items.append(.sep)
+            items.append(MenuAction(title: L("复制到…", "Copy to…"), enabled: hasSelection, handler: { [weak self] in self?.beginCopyMove(isMove: false) }))
+            items.append(MenuAction(title: L("移动到…", "Move to…"), enabled: hasSelection, handler: { [weak self] in self?.beginCopyMove(isMove: true) }))
             items.append(.sep)
             items.append(MenuAction(title: L("重命名…", "Rename…"), enabled: single, handler: { [weak self] in self?.beginRename() }))
             items.append(MenuAction(title: L("删除", "Delete"), enabled: hasSelection, handler: { [weak self] in self?.deleteSelected() }))

@@ -197,6 +197,8 @@ final class ZipTask: ObservableObject, Identifiable {
     @Published var lastError: String?
 
     var onFinish: ((ZipTask) -> Void)?
+    /// 非 7zz 任务（文件复制/移动）的取消回调：在 cancel() 里转发出去
+    var cancelHandler: (() -> Void)?
     fileprivate var process: Process?
     private var didCancel = false
 
@@ -224,6 +226,7 @@ final class ZipTask: ObservableObject, Identifiable {
         state = .cancelled
         finished = Date()
         process?.interrupt()
+        cancelHandler?()
     }
 
     fileprivate func receive(_ rawLine: String) {

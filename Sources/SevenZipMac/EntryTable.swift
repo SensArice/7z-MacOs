@@ -73,6 +73,10 @@ struct EntryTable: NSViewRepresentable {
 
         context.coordinator.tableView = table
         context.coordinator.entries = entries
+        // 关键：首次装载必须自己刷一次。目录读取是异步的，如果它在 NSView 建好之前
+        // 就返回了，之后再进 updateNSView 时 entries 与 coordinator.entries 相等，
+        // 不会触发 reloadData，于是刚打开软件时表格是空的（点一下刷新才出来）。
+        table.reloadData()
         scroll.contentView.postsFrameChangedNotifications = true
         context.coordinator.observeClipResize(scroll.contentView)
         context.coordinator.apply(visibleColumns: visibleColumns, showGrid: showGrid)

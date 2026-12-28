@@ -78,8 +78,8 @@ struct RootView: View {
             ToolButton(icon: "plus.square", title: L("添加", "Add"), enabled: browser.canAdd) { browser.beginAdd() }
             ToolButton(icon: "arrow.up.doc", title: L("提取", "Extract"), enabled: browser.canExtract) { browser.beginExtract() }
             ToolButton(icon: "checkmark.seal", title: L("测试", "Test"), enabled: browser.canTest) { browser.testSelected() }
-            ToolButton(icon: "doc.on.doc", title: L("复制", "Copy"), enabled: browser.canEditArchive) { browser.beginCopyMove(isMove: false) }
-            ToolButton(icon: "arrow.right.square", title: L("移动", "Move"), enabled: browser.canEditArchive) { browser.beginCopyMove(isMove: true) }
+            ToolButton(icon: "doc.on.doc", title: L("复制", "Copy"), enabled: browser.canCopyMove) { browser.beginCopyMove(isMove: false) }
+            ToolButton(icon: "arrow.right.square", title: L("移动", "Move"), enabled: browser.canCopyMove) { browser.beginCopyMove(isMove: true) }
             ToolButton(icon: "trash", title: L("删除", "Delete"), enabled: browser.canDelete) { browser.deleteSelected() }
             ToolButton(icon: "info.circle", title: L("信息", "Info"), enabled: browser.canInfo) { browser.showInfo() }
             Spacer(minLength: 8)

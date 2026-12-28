@@ -50,9 +50,9 @@ Compression core: 7-Zip official source in the `7zip` submodule (tag `26.06`). N
 
 ## Download
 
-[Releases](https://github.com/SensArice/7z-MacOs/releases) hosts the packaged `SevenZipMac-*.zip` (arm64, ad-hoc signed). Unzip, drag `7-Zip Mac.app` into Applications, and on first launch use right-click → Open.
+[Releases](https://github.com/SensArice/7z-MacOs/releases) hosts the packaged `SevenZipMac-*.dmg` (arm64, ad-hoc signed). Open the DMG, drag `7-Zip Mac` into Applications, and on first launch use right-click → Open.
 
-This is a beta: browsing, packing, unpacking, testing, and in-archive rename/delete/copy/move all work. There is no notarization and no auto-update yet.
+This is a beta: browsing, packing, unpacking, testing, in-archive rename/delete/copy/move, and Finder-side copy/move all work. There is no notarization and no auto-update yet.
 
 ## Build
 
@@ -159,9 +159,9 @@ macOS 上的 7-Zip 图形界面：用 SwiftUI 复刻 Windows 版 7-Zip 文件管
 
 ## 下载
 
-[Releases](https://github.com/SensArice/7z-MacOs/releases) 里放着打包好的 `SevenZipMac-*.zip`（arm64，ad-hoc 签名）。解压后把 `7-Zip Mac.app` 拖进「应用程序」，首次打开右键 →「打开」。
+[Releases](https://github.com/SensArice/7z-MacOs/releases) 里放着打包好的 `SevenZipMac-*.dmg`（arm64，ad-hoc 签名）。打开 DMG，把 `7-Zip Mac` 拖进「应用程序」，首次打开右键 →「打开」。
 
-这是测试版：核心的浏览、压缩、解压、测试、包内重命名/删除/复制移动都已可用，尚未做公证（notarization），也没有自动更新。
+这是测试版：核心的浏览、压缩、解压、测试、包内重命名/删除/复制移动，以及磁盘上的复制/移动都已可用，尚未做公证（notarization），也没有自动更新。
 
 ## 构建
 

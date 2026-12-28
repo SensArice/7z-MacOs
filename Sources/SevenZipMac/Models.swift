@@ -182,3 +182,18 @@ struct DialogPayload: Identifiable {
         DialogPayload(title: title, message: message, buttons: [.ok()])
     }
 }
+/// 跨线程的取消标记：主线程 cancel，后台循环读，用锁保证可见性
+final class CancelFlag {
+    private let lock = NSLock()
+    private var cancelled = false
+
+    var isCancelled: Bool {
+        lock.lock(); defer { lock.unlock() }
+        return cancelled
+    }
+
+    func cancel() {
+        lock.lock(); defer { lock.unlock() }
+        cancelled = true
+    }
+}
