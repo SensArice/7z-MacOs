@@ -14,8 +14,10 @@ extension Browser {
             panel.canChooseFiles = true
             panel.canChooseDirectories = true
             panel.allowsMultipleSelection = true
-            panel.prompt = "添加"
-            panel.message = "选择要添加到 “\(archive.lastPathComponent)” 的文件或文件夹"
+            panel.prompt = L("添加", "Add")
+            panel.message = LF("选择要添加到 “%@” 的文件或文件夹",
+                               "Choose files or folders to add to “%@”",
+                               archive.lastPathComponent as NSString)
             if panel.runModal() == .OK, !panel.urls.isEmpty {
                 beginAdd(into: archive, sources: panel.urls)
             }
@@ -33,7 +35,7 @@ extension Browser {
         if sources.count == 1 {
             baseName = sources[0].deletingPathExtension().lastPathComponent
         } else {
-            baseName = dir.lastPathComponent.isEmpty ? "压缩包" : dir.lastPathComponent
+            baseName = dir.lastPathComponent.isEmpty ? L("压缩包", "Archive") : dir.lastPathComponent
         }
         let target = Self.uniqueURL(dir.appendingPathComponent(baseName + ".7z"))
         sheet = .add(AddSheetModel(sources: sources, baseDir: base, archive: target, addingToExisting: false))
@@ -76,7 +78,7 @@ extension Browser {
             args.append(Self.relativePath(source, from: o.baseDir))
         }
 
-        let title = o.addingToExisting ? "正在添加文件" : "正在创建压缩包"
+        let title = o.addingToExisting ? L("正在添加文件", "Adding files") : L("正在创建压缩包", "Creating archive")
         runTask(title: title, args: args, cwd: o.baseDir, refresh: true)
     }
 
@@ -112,7 +114,7 @@ extension Browser {
         args.append("--")
         args += items
 
-        runTask(title: "正在提取", args: args) { [weak self] task in
+        runTask(title: L("正在提取", "Extracting"), args: args) { [weak self] task in
             guard task.state == .succeeded || task.state == .warning else { return }
             if eliminateDuplicate {
                 Self.eliminateDuplicateRoot(in: destination, extractedItems: items)
@@ -150,7 +152,7 @@ extension Browser {
         guard let archive else { return }
         var args = ["t", archive.path, "-bsp1"]
         if let pw = passwords[archive.path], !pw.isEmpty { args.append("-p\(pw)") }
-        runTask(title: "正在测试压缩包", args: args)
+        runTask(title: L("正在测试压缩包", "Testing archive"), args: args)
     }
 
     // MARK: 删除 / 重命名
@@ -159,11 +161,11 @@ extension Browser {
         let items = selectedEntries
         guard !items.isEmpty else { return }
         let message = items.count == 1
-            ? "确定要删除 “\(items[0].name)” 吗？"
-            : "确定要删除这 \(items.count) 个对象吗？"
+            ? LF("确定要删除 “%@” 吗？", "Delete “%@”?", items[0].name as NSString)
+            : LF("确定要删除这 %d 个对象吗？", "Delete these %d items?", items.count)
         if confirmDelete {
-            dialog = DialogPayload(title: "删除", message: message, buttons: [
-                DialogButton(title: "删除", role: .destructive, action: { [weak self] in self?.performDelete(items) }),
+            dialog = DialogPayload(title: L("删除", "Delete"), message: message, buttons: [
+                DialogButton(title: L("删除", "Delete"), role: .destructive, action: { [weak self] in self?.performDelete(items) }),
                 .cancel()
             ])
         } else {
@@ -179,7 +181,7 @@ extension Browser {
             NSWorkspace.shared.recycle(urls) { [weak self] _, error in
                 DispatchQueue.main.async {
                     if let error {
-                        self?.dialog = .info("删除失败", error.localizedDescription)
+                        self?.dialog = .info(L("删除失败", "Delete failed"), error.localizedDescription)
                     }
                     self?.reload()
                 }
@@ -189,7 +191,7 @@ extension Browser {
             if let pw = passwords[archive.path], !pw.isEmpty { args.append("-p\(pw)") }
             args.append("--")
             args += items.map(\.path)
-            runTask(title: "正在删除", args: args, refresh: true)
+            runTask(title: L("正在删除", "Deleting"), args: args, refresh: true)
         }
     }
 
@@ -209,7 +211,7 @@ extension Browser {
                 try FileManager.default.moveItem(at: url, to: target)
                 reload()
             } catch {
-                dialog = .info("重命名失败", error.localizedDescription)
+                dialog = .info(L("重命名失败", "Rename failed"), error.localizedDescription)
             }
         case .archive(let archive, _):
             let parent = (entry.path as NSString).deletingLastPathComponent
@@ -219,7 +221,7 @@ extension Browser {
             args.append("--")
             args.append(entry.path)
             args.append(newPath)
-            runTask(title: "正在重命名", args: args, refresh: true)
+            runTask(title: L("正在重命名", "Renaming"), args: args, refresh: true)
         }
     }
 
@@ -241,7 +243,7 @@ extension Browser {
         xArgs.append("--")
         xArgs += model.entries.map(\.path)
 
-        runTask(title: "正在提取到临时目录", args: xArgs) { [weak self] task in
+        runTask(title: L("正在提取到临时目录", "Extracting to temporary folder"), args: xArgs) { [weak self] task in
             guard let self else { return }
             guard task.state == .succeeded || task.state == .warning else { return }
             let stage = Self.newTempDir(prefix: "cm-stage")
@@ -255,7 +257,7 @@ extension Browser {
                     try fm.moveItem(at: src, to: dst)
                 }
             } catch {
-                self.dialog = .info("无法准备临时文件", error.localizedDescription)
+                self.dialog = .info(L("无法准备临时文件", "Cannot prepare temporary files"), error.localizedDescription)
                 return
             }
 
@@ -267,7 +269,7 @@ extension Browser {
                 if let pw, !pw.isEmpty { aArgs.append("-p\(pw)") }
                 aArgs.append("--")
                 aArgs += names
-                self.runTask(title: model.isMove ? "正在移动到新位置" : "正在复制到新位置", args: aArgs, cwd: stage, refresh: true) { _ in
+                self.runTask(title: model.isMove ? L("正在移动到新位置", "Moving to new location") : L("正在复制到新位置", "Copying to new location"), args: aArgs, cwd: stage, refresh: true) { _ in
                     try? fm.removeItem(at: stage)
                     try? fm.removeItem(at: temp)
                     self.selection = []
@@ -279,7 +281,7 @@ extension Browser {
                 if let pw, !pw.isEmpty { dArgs.append("-p\(pw)") }
                 dArgs.append("--")
                 dArgs += model.entries.map(\.path)
-                self.runTask(title: "正在移除原项目", args: dArgs) { [weak self] t in
+                self.runTask(title: L("正在移除原项目", "Removing original items"), args: dArgs) { [weak self] t in
                     guard t.state == .succeeded || t.state == .warning else { return }
                     addStaged()
                     self?.reload()
@@ -307,8 +309,10 @@ extension Browser {
     }
 
     func showAbout() {
-        dialog = .info("关于 7-Zip Mac",
-                       "7-Zip Mac 1.0\n内核：7-Zip 26.06（7zz，LGPL / BSD 3-Clause）\n界面：SwiftUI\n\n7-Zip 由 Igor Pavlov 开发，源码取自官方仓库 tag 26.06。")
+        dialog = .info(
+            L("关于 7-Zip Mac", "About 7-Zip Mac"),
+            L("7-Zip Mac 1.0\n内核：7-Zip 26.06（7zz，LGPL / BSD 3-Clause）\n界面：SwiftUI\n\n7-Zip 由 Igor Pavlov 开发，源码取自官方仓库 tag 26.06。",
+              "7-Zip Mac 1.0\nEngine: 7-Zip 26.06 (7zz, LGPL / BSD 3-Clause)\nUI: SwiftUI\n\n7-Zip is written by Igor Pavlov; sources come from the official tag 26.06."))
     }
 
     // MARK: 拖放
@@ -321,7 +325,7 @@ extension Browser {
             let base = Self.commonDirectory(of: urls) ?? dir
             let baseName = urls.count == 1
                 ? urls[0].deletingPathExtension().lastPathComponent
-                : (dir.lastPathComponent.isEmpty ? "压缩包" : dir.lastPathComponent)
+                : (dir.lastPathComponent.isEmpty ? L("压缩包", "Archive") : dir.lastPathComponent)
             let target = Self.uniqueURL(dir.appendingPathComponent(baseName + ".7z"))
             sheet = .add(AddSheetModel(sources: urls, baseDir: base, archive: target, addingToExisting: false))
         }
@@ -339,30 +343,30 @@ extension Browser {
         }
 
         if isArchive {
-            items.append(MenuAction(title: "打开", enabled: hasSelection, handler: openFirst))
+            items.append(MenuAction(title: L("打开", "Open"), enabled: hasSelection, handler: openFirst))
             items.append(.sep)
-            items.append(MenuAction(title: "提取…", enabled: true, handler: { [weak self] in self?.beginExtract() }))
-            items.append(MenuAction(title: "测试", enabled: true, handler: { [weak self] in self?.testSelected() }))
+            items.append(MenuAction(title: L("提取…", "Extract…"), enabled: true, handler: { [weak self] in self?.beginExtract() }))
+            items.append(MenuAction(title: L("测试", "Test"), enabled: true, handler: { [weak self] in self?.testSelected() }))
             items.append(.sep)
-            items.append(MenuAction(title: "复制到…", enabled: hasSelection, handler: { [weak self] in self?.beginCopyMove(isMove: false) }))
-            items.append(MenuAction(title: "移动到…", enabled: hasSelection, handler: { [weak self] in self?.beginCopyMove(isMove: true) }))
-            items.append(MenuAction(title: "重命名…", enabled: single, handler: { [weak self] in self?.beginRename() }))
-            items.append(MenuAction(title: "删除", enabled: hasSelection, handler: { [weak self] in self?.deleteSelected() }))
+            items.append(MenuAction(title: L("复制到…", "Copy to…"), enabled: hasSelection, handler: { [weak self] in self?.beginCopyMove(isMove: false) }))
+            items.append(MenuAction(title: L("移动到…", "Move to…"), enabled: hasSelection, handler: { [weak self] in self?.beginCopyMove(isMove: true) }))
+            items.append(MenuAction(title: L("重命名…", "Rename…"), enabled: single, handler: { [weak self] in self?.beginRename() }))
+            items.append(MenuAction(title: L("删除", "Delete"), enabled: hasSelection, handler: { [weak self] in self?.deleteSelected() }))
             items.append(.sep)
-            items.append(MenuAction(title: "属性", enabled: hasSelection, handler: { [weak self] in self?.showInfo() }))
+            items.append(MenuAction(title: L("属性", "Properties"), enabled: hasSelection, handler: { [weak self] in self?.showInfo() }))
         } else {
-            items.append(MenuAction(title: "打开", enabled: hasSelection, handler: openFirst))
+            items.append(MenuAction(title: L("打开", "Open"), enabled: hasSelection, handler: openFirst))
             items.append(.sep)
-            items.append(MenuAction(title: "添加到压缩包…", enabled: true, handler: { [weak self] in self?.beginAdd() }))
-            items.append(MenuAction(title: "提取…", enabled: selectedArchives.count == 1, handler: { [weak self] in self?.beginExtract() }))
-            items.append(MenuAction(title: "测试", enabled: selectedArchives.count == 1, handler: { [weak self] in self?.testSelected() }))
+            items.append(MenuAction(title: L("添加到压缩包…", "Add to archive…"), enabled: true, handler: { [weak self] in self?.beginAdd() }))
+            items.append(MenuAction(title: L("提取…", "Extract…"), enabled: selectedArchives.count == 1, handler: { [weak self] in self?.beginExtract() }))
+            items.append(MenuAction(title: L("测试", "Test"), enabled: selectedArchives.count == 1, handler: { [weak self] in self?.testSelected() }))
             items.append(.sep)
-            items.append(MenuAction(title: "重命名…", enabled: single, handler: { [weak self] in self?.beginRename() }))
-            items.append(MenuAction(title: "删除", enabled: hasSelection, handler: { [weak self] in self?.deleteSelected() }))
+            items.append(MenuAction(title: L("重命名…", "Rename…"), enabled: single, handler: { [weak self] in self?.beginRename() }))
+            items.append(MenuAction(title: L("删除", "Delete"), enabled: hasSelection, handler: { [weak self] in self?.deleteSelected() }))
             items.append(.sep)
-            items.append(MenuAction(title: "属性", enabled: hasSelection, handler: { [weak self] in self?.showInfo() }))
+            items.append(MenuAction(title: L("属性", "Properties"), enabled: hasSelection, handler: { [weak self] in self?.showInfo() }))
             items.append(.sep)
-            items.append(MenuAction(title: "在访达中显示", enabled: hasSelection, handler: { [weak self] in
+            items.append(MenuAction(title: L("在访达中显示", "Reveal in Finder"), enabled: hasSelection, handler: { [weak self] in
                 guard let self else { return }
                 let urls = self.selectedEntries.compactMap(\.url)
                 if !urls.isEmpty { NSWorkspace.shared.activateFileViewerSelecting(urls) }

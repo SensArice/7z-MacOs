@@ -53,33 +53,35 @@ enum Column: String, CaseIterable, Identifiable {
 
     var title: String {
         switch self {
-        case .name: return "名称"
-        case .size: return "大小"
-        case .packedSize: return "压缩后大小"
-        case .modified: return "修改时间"
-        case .created: return "创建时间"
-        case .accessed: return "访问时间"
-        case .attributes: return "属性"
+        case .name: return L("名称", "Name")
+        case .size: return L("大小", "Size")
+        case .packedSize: return L("压缩后大小", "Packed")
+        case .modified: return L("修改时间", "Modified")
+        case .created: return L("创建时间", "Created")
+        case .accessed: return L("访问时间", "Accessed")
+        case .attributes: return L("属性", "Attributes")
         case .crc: return "CRC"
-        case .method: return "方法"
-        case .block: return "块"
-        case .comment: return "注释"
-        case .encrypted: return "加密"
+        case .method: return L("方法", "Method")
+        case .block: return L("块", "Block")
+        case .comment: return L("注释", "Comment")
+        case .encrypted: return L("加密", "Encrypted")
         }
     }
 
-    var defaultWidth: CGFloat {
+    /// 表格列宽：英文表头比中文长，默认宽度按语言微调，避免表头被截断。
+    var defaultWidthForLanguage: CGFloat {
+        let english = L10n.isEnglish
         switch self {
         case .name: return 280
-        case .size: return 90
-        case .packedSize: return 90
-        case .modified, .created, .accessed: return 128
-        case .attributes: return 120
+        case .size: return english ? 100 : 90
+        case .packedSize: return english ? 110 : 104
+        case .modified, .created, .accessed: return english ? 140 : 130
+        case .attributes: return english ? 130 : 120
         case .crc: return 80
-        case .method: return 100
-        case .block: return 46
-        case .comment: return 90
-        case .encrypted: return 46
+        case .method: return english ? 110 : 100
+        case .block: return 58
+        case .comment: return english ? 110 : 90
+        case .encrypted: return english ? 90 : 46
         }
     }
 
@@ -162,11 +164,11 @@ struct DialogButton: Identifiable {
     var action: () -> Void = {}
 
     static func ok(_ action: @escaping () -> Void = {}) -> DialogButton {
-        DialogButton(title: "确定", role: nil, action: action)
+        DialogButton(title: L("确定", "OK"), role: nil, action: action)
     }
 
     static func cancel(_ action: @escaping () -> Void = {}) -> DialogButton {
-        DialogButton(title: "取消", role: .cancel, action: action)
+        DialogButton(title: L("取消", "Cancel"), role: .cancel, action: action)
     }
 }
 

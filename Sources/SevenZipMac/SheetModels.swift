@@ -56,8 +56,8 @@ enum UpdateMode: String, CaseIterable, Identifiable {
     var id: String { rawValue }
     var title: String {
         switch self {
-        case .replace: return "添加并替换文件"
-        case .update: return "更新并添加文件"
+        case .replace: return L("添加并替换文件", "Add and replace files")
+        case .update: return L("更新并添加文件", "Update and add files")
         }
     }
 }
@@ -71,10 +71,10 @@ enum OverwriteMode: String, CaseIterable, Identifiable {
     var id: String { rawValue }
     var title: String {
         switch self {
-        case .overwrite: return "覆盖现有文件"
-        case .skip: return "跳过现有文件"
-        case .renameNew: return "自动重命名提取的文件"
-        case .renameExisting: return "自动重命名现有文件"
+        case .overwrite: return L("覆盖现有文件", "Overwrite existing files")
+        case .skip: return L("跳过现有文件", "Skip existing files")
+        case .renameNew: return L("自动重命名提取的文件", "Auto rename extracted files")
+        case .renameExisting: return L("自动重命名现有文件", "Auto rename existing files")
         }
     }
     var flag: String {

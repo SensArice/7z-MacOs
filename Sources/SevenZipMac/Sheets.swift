@@ -29,7 +29,7 @@ struct TaskView: View {
                 .truncationMode(.middle)
 
             HStack {
-                Text("已用时间 \(Fmt.elapsed(task.elapsed))")
+                Text(LF("已用时间 %@", "Elapsed %@", Fmt.elapsed(task.elapsed) as NSString))
                     .font(.system(size: 11))
                     .foregroundColor(.secondary)
                 Spacer()
@@ -41,7 +41,7 @@ struct TaskView: View {
 
             if showLog {
                 ScrollView {
-                    Text(task.log.isEmpty ? "（无输出）" : task.log)
+                    Text(task.log.isEmpty ? L("（无输出）", "(no output)") : task.log)
                         .font(.system(size: 10, design: .monospaced))
                         .textSelection(.enabled)
                         .frame(maxWidth: .infinity, alignment: .leading)
@@ -53,7 +53,7 @@ struct TaskView: View {
             }
 
             HStack(spacing: 8) {
-                Button(showLog ? "隐藏详细信息" : "详细信息") {
+                Button(showLog ? L("隐藏详细信息", "Hide details") : L("详细信息", "Details")) {
                     showLog.toggle()
                 }
                 .buttonStyle(.link)
@@ -61,11 +61,11 @@ struct TaskView: View {
                 Spacer()
 
                 if task.state == .running {
-                    Button("后台") { browser.sheet = nil }
-                    Button("取消") { task.cancel() }
+                    Button(L("后台", "Background")) { browser.sheet = nil }
+                    Button(L("取消", "Cancel")) { task.cancel() }
                         .keyboardShortcut(.cancelAction)
                 } else {
-                    Button("关闭") {
+                    Button(L("关闭", "Close")) {
                         browser.sheet = nil
                         browser.currentTask = nil
                     }
@@ -74,7 +74,7 @@ struct TaskView: View {
             }
         }
         .padding(18)
-        .frame(width: 520)
+        .frame(width: 540)
     }
 }
 
@@ -86,11 +86,11 @@ struct InfoView: View {
 
     var body: some View {
         VStack(alignment: .leading, spacing: 0) {
-            DialogHeader(title: "压缩包信息", subtitle: model.archive.path)
+            DialogHeader(title: L("压缩包信息", "Archive Information"), subtitle: model.archive.path)
 
             ScrollView {
                 VStack(alignment: .leading, spacing: 6) {
-                    infoRow("项目数", "\(model.itemCount)")
+                    infoRow(L("项目数", "Items"), "\(model.itemCount)")
                     ForEach(Array(model.props.enumerated()), id: \.offset) { item in
                         infoRow(Self.label(for: item.element.0), item.element.1)
                     }
@@ -102,36 +102,36 @@ struct InfoView: View {
 
             HStack {
                 Spacer()
-                Button("确定") { browser.sheet = nil }
+                Button(L("确定", "OK")) { browser.sheet = nil }
                     .keyboardShortcut(.defaultAction)
             }
             .padding(.horizontal, 18)
             .padding(.vertical, 14)
         }
-        .frame(width: 540)
+        .frame(width: L10n.isEnglish ? 620 : 540)
     }
 
-    /// 7zz 的 -slt 输出是英文字段名，这里按 Windows 版 7-Zip 的中文用语显示。
+    /// 7zz 的 -slt 输出是英文字段名，这里按 Windows 版 7-Zip 的用语显示。
     static func label(for key: String) -> String {
         switch key {
-        case "Path": return "路径"
-        case "Type": return "类型"
-        case "Physical Size": return "物理大小"
-        case "Headers Size": return "头部大小"
-        case "Method": return "方法"
-        case "Solid": return "固实"
-        case "Blocks": return "块"
-        case "Size": return "大小"
-        case "Packed Size": return "压缩后大小"
-        case "Modified": return "修改时间"
-        case "Created": return "创建时间"
-        case "Accessed": return "访问时间"
-        case "Attributes": return "属性"
+        case "Path": return L("路径", "Path")
+        case "Type": return L("类型", "Type")
+        case "Physical Size": return L("物理大小", "Physical Size")
+        case "Headers Size": return L("头部大小", "Headers Size")
+        case "Method": return L("方法", "Method")
+        case "Solid": return L("固实", "Solid")
+        case "Blocks": return L("块", "Blocks")
+        case "Size": return L("大小", "Size")
+        case "Packed Size": return L("压缩后大小", "Packed Size")
+        case "Modified": return L("修改时间", "Modified")
+        case "Created": return L("创建时间", "Created")
+        case "Accessed": return L("访问时间", "Accessed")
+        case "Attributes": return L("属性", "Attributes")
         case "CRC": return "CRC"
-        case "Encrypted": return "加密"
-        case "Comment": return "注释"
-        case "Characteristics": return "特征"
-        case "Version": return "版本"
+        case "Encrypted": return L("加密", "Encrypted")
+        case "Comment": return L("注释", "Comment")
+        case "Characteristics": return L("特征", "Characteristics")
+        case "Version": return L("版本", "Version")
         default: return key
         }
     }
@@ -139,7 +139,7 @@ struct InfoView: View {
     private func infoRow(_ key: String, _ value: String) -> some View {
         HStack(alignment: .firstTextBaseline, spacing: 8) {
             Text(key)
-                .frame(width: 110, alignment: .trailing)
+                .frame(width: L10n.isEnglish ? 130 : 110, alignment: .trailing)
                 .foregroundColor(.secondary)
             Text(value)
                 .textSelection(.enabled)
@@ -159,37 +159,41 @@ struct PropertiesView: View {
 
     private func kindText(_ entry: Entry) -> String {
         switch entry.kind {
-        case .folder: return "文件夹"
-        case .archive: return "压缩包"
-        case .symlink: return "符号链接"
-        case .file: return "文件"
+        case .folder: return L("文件夹", "Folder")
+        case .archive: return L("压缩包", "Archive")
+        case .symlink: return L("符号链接", "Symbolic link")
+        case .file: return L("文件", "File")
         }
     }
+
+    private var byteUnit: String { L("字节", "bytes") }
 
     var body: some View {
         VStack(alignment: .leading, spacing: 0) {
             DialogHeader(
-                title: "属性",
-                subtitle: model.entries.count > 1 ? "已选择 \(model.entries.count) 个项目，显示第一个" : first?.name
+                title: L("属性", "Properties"),
+                subtitle: model.entries.count > 1
+                    ? LF("已选择 %d 个项目，显示第一个", "%d items selected, showing the first", model.entries.count)
+                    : first?.name
             )
 
             if let entry = first {
                 ScrollView {
                     VStack(alignment: .leading, spacing: 7) {
-                        row("名称", entry.name)
-                        row("位置", entry.path)
-                        row("类型", kindText(entry))
-                        row("大小", entry.size.map { "\(Fmt.grouped($0)) 字节" } ?? "")
-                        row("压缩后大小", entry.packedSize.map { "\(Fmt.grouped($0)) 字节" } ?? "")
-                        row("修改时间", Fmt.date(entry.modified))
-                        row("创建时间", Fmt.date(entry.created))
-                        row("访问时间", Fmt.date(entry.accessed))
-                        row("属性", entry.attributes)
+                        row(L("名称", "Name"), entry.name)
+                        row(L("位置", "Location"), entry.path)
+                        row(L("类型", "Type"), kindText(entry))
+                        row(L("大小", "Size"), entry.size.map { "\(Fmt.grouped($0)) \(byteUnit)" } ?? "")
+                        row(L("压缩后大小", "Packed size"), entry.packedSize.map { "\(Fmt.grouped($0)) \(byteUnit)" } ?? "")
+                        row(L("修改时间", "Modified"), Fmt.date(entry.modified))
+                        row(L("创建时间", "Created"), Fmt.date(entry.created))
+                        row(L("访问时间", "Accessed"), Fmt.date(entry.accessed))
+                        row(L("属性", "Attributes"), entry.attributes)
                         row("CRC", entry.crc ?? "")
-                        row("方法", entry.method ?? "")
-                        row("块", entry.block ?? "")
-                        row("加密", entry.encrypted ? "是" : "否")
-                        row("注释", entry.comment ?? "")
+                        row(L("方法", "Method"), entry.method ?? "")
+                        row(L("块", "Block"), entry.block ?? "")
+                        row(L("加密", "Encrypted"), entry.encrypted ? L("是", "Yes") : L("否", "No"))
+                        row(L("注释", "Comment"), entry.comment ?? "")
                     }
                     .padding(.horizontal, 18)
                     .padding(.bottom, 6)
@@ -199,19 +203,19 @@ struct PropertiesView: View {
 
             HStack {
                 Spacer()
-                Button("确定") { browser.sheet = nil }
+                Button(L("确定", "OK")) { browser.sheet = nil }
                     .keyboardShortcut(.defaultAction)
             }
             .padding(.horizontal, 18)
             .padding(.vertical, 14)
         }
-        .frame(width: 540)
+        .frame(width: L10n.isEnglish ? 620 : 540)
     }
 
     private func row(_ key: String, _ value: String) -> some View {
         HStack(alignment: .firstTextBaseline, spacing: 8) {
             Text(key)
-                .frame(width: 92, alignment: .trailing)
+                .frame(width: L10n.isEnglish ? 116 : 92, alignment: .trailing)
                 .foregroundColor(.secondary)
             Text(value.isEmpty ? "—" : value)
                 .textSelection(.enabled)
@@ -227,29 +231,89 @@ struct OptionsView: View {
     @EnvironmentObject var browser: Browser
 
     var body: some View {
-        VStack(alignment: .leading, spacing: 14) {
-            Text("选项")
+        VStack(spacing: 0) {
+            Text(L("选项", "Options"))
                 .font(.system(size: 13, weight: .semibold))
-
-            GroupBox("界面") {
-                VStack(alignment: .leading, spacing: 6) {
-                    Toggle("显示网格线", isOn: $browser.showGrid)
-                        .toggleStyle(.checkbox)
-                    Toggle("删除时确认", isOn: $browser.confirmDelete)
-                        .toggleStyle(.checkbox)
-                    Text("提示：按 Backspace 返回上级，按 Return 打开选中项。")
-                        .font(.system(size: 11))
-                        .foregroundColor(.secondary)
-                }
                 .frame(maxWidth: .infinity, alignment: .leading)
-                .padding(6)
+                .padding(.horizontal, 18)
+                .padding(.top, 14)
+                .padding(.bottom, 8)
+
+            TabView {
+                generalTab
+                    .tabItem { Text(L("常规", "General")) }
+                skipTab
+                    .tabItem { Text(L("跳过", "Skip")) }
+                columnTab
+                    .tabItem { Text(L("列", "Columns")) }
+                aboutTab
+                    .tabItem { Text(L("关于", "About")) }
+            }
+            .padding(.horizontal, 14)
+
+            HStack {
+                Spacer()
+                Button(L("确定", "OK")) { browser.sheet = nil }
+                    .keyboardShortcut(.defaultAction)
+            }
+            .padding(.horizontal, 18)
+            .padding(.vertical, 12)
+        }
+        .frame(width: L10n.isEnglish ? 620 : 560, height: 430)
+    }
+
+    // MARK: 常规
+
+    private var generalTab: some View {
+        VStack(alignment: .leading, spacing: 14) {
+            Text(L10n.languageSectionTitle)
+                .font(.system(size: 12, weight: .semibold))
+            VStack(alignment: .leading, spacing: 6) {
+                Picker("", selection: $browser.language) {
+                    ForEach(AppLanguage.allCases) { language in
+                        Text(language.title).tag(language)
+                    }
+                }
+                .pickerStyle(.radioGroup)
+                .labelsHidden()
+                Text(L10n.languageSectionNote)
+                    .font(.system(size: 11))
+                    .foregroundColor(.secondary)
+                    .fixedSize(horizontal: false, vertical: true)
             }
 
-            GroupBox("压缩时默认跳过") {
-                VStack(alignment: .leading, spacing: 6) {
-                    Text("每项单独生效，勾选结果会记住；默认只勾最常见的两项。")
-                        .font(.system(size: 11))
-                        .foregroundColor(.secondary)
+            Divider()
+
+            Text(L("界面", "Interface"))
+                .font(.system(size: 12, weight: .semibold))
+            VStack(alignment: .leading, spacing: 6) {
+                Toggle(L("显示网格线", "Show grid lines"), isOn: $browser.showGrid)
+                    .toggleStyle(.checkbox)
+                Toggle(L("删除时确认", "Confirm before deleting"), isOn: $browser.confirmDelete)
+                    .toggleStyle(.checkbox)
+                Text(L("提示：按 Backspace 返回上级，Return 打开选中项，⌘⌫ 删除。",
+                       "Tip: Backspace goes up, Return opens the selection, ⌘⌫ deletes."))
+                    .font(.system(size: 11))
+                    .foregroundColor(.secondary)
+            }
+            Spacer(minLength: 0)
+        }
+        .padding(14)
+        .frame(maxWidth: .infinity, alignment: .leading)
+    }
+
+    // MARK: 跳过
+
+    private var skipTab: some View {
+        VStack(alignment: .leading, spacing: 8) {
+            Text(L("每项单独生效，勾选结果会记住；默认只勾最常见的两项。",
+                   "Each item is independent and remembered; only the two most common are on by default."))
+                .font(.system(size: 11))
+                .foregroundColor(.secondary)
+                .fixedSize(horizontal: false, vertical: true)
+
+            ScrollView {
+                VStack(alignment: .leading, spacing: 7) {
                     ForEach(MacJunk.allCases) { junk in
                         Toggle(isOn: Binding(
                             get: { browser.macJunkToSkip.contains(junk) },
@@ -269,46 +333,62 @@ struct OptionsView: View {
                     }
                 }
                 .frame(maxWidth: .infinity, alignment: .leading)
-                .padding(6)
-            }
-
-            GroupBox("显示的列") {
-                LazyVGrid(columns: [GridItem(.flexible(), alignment: .leading), GridItem(.flexible(), alignment: .leading)], alignment: .leading, spacing: 6) {
-                    ForEach(Column.allCases) { column in
-                        Toggle(column.title, isOn: columnBinding(column))
-                            .toggleStyle(.checkbox)
-                    }
-                }
-                .frame(maxWidth: .infinity, alignment: .leading)
-                .padding(6)
-            }
-
-            GroupBox("临时文件") {
-                HStack {
-                    Text(Browser.tempRoot().path)
-                        .font(.system(size: 11))
-                        .foregroundColor(.secondary)
-                        .lineLimit(1)
-                        .truncationMode(.middle)
-                    Spacer()
-                    Button("打开") {
-                        NSWorkspace.shared.open(Browser.tempRoot())
-                    }
-                }
-                .padding(6)
-            }
-
-            HStack {
-                Text("7-Zip 26.06 内核 · SwiftUI 界面")
-                    .font(.system(size: 11))
-                    .foregroundColor(.secondary)
-                Spacer()
-                Button("确定") { browser.sheet = nil }
-                    .keyboardShortcut(.defaultAction)
             }
         }
-        .padding(18)
-        .frame(width: 540)
+        .padding(14)
+    }
+
+    // MARK: 列
+
+    private var columnTab: some View {
+        VStack(alignment: .leading, spacing: 8) {
+            Text(L("至少保留一列。", "At least one column must stay visible."))
+                .font(.system(size: 11))
+                .foregroundColor(.secondary)
+            LazyVGrid(columns: [GridItem(.flexible(), alignment: .leading),
+                                GridItem(.flexible(), alignment: .leading)],
+                      alignment: .leading, spacing: 8) {
+                ForEach(Column.allCases) { column in
+                    Toggle(column.title, isOn: columnBinding(column))
+                        .toggleStyle(.checkbox)
+                }
+            }
+            Spacer(minLength: 0)
+        }
+        .padding(14)
+        .frame(maxWidth: .infinity, alignment: .leading)
+    }
+
+    // MARK: 关于
+
+    private var aboutTab: some View {
+        VStack(alignment: .leading, spacing: 12) {
+            Text(L("7-Zip Mac 1.0", "7-Zip Mac 1.0"))
+                .font(.system(size: 12, weight: .semibold))
+            Text(L("内核：7-Zip 26.06（7zz）\n界面：SwiftUI",
+                   "Engine: 7-Zip 26.06 (7zz)\nInterface: SwiftUI"))
+                .font(.system(size: 11))
+                .foregroundColor(.secondary)
+
+            Divider()
+
+            Text(L("临时文件", "Temporary files"))
+                .font(.system(size: 12, weight: .semibold))
+            HStack {
+                Text(Browser.tempRoot().path)
+                    .font(.system(size: 11))
+                    .foregroundColor(.secondary)
+                    .lineLimit(1)
+                    .truncationMode(.middle)
+                Spacer()
+                Button(L("打开", "Open")) {
+                    NSWorkspace.shared.open(Browser.tempRoot())
+                }
+            }
+            Spacer(minLength: 0)
+        }
+        .padding(14)
+        .frame(maxWidth: .infinity, alignment: .leading)
     }
 
     private func columnBinding(_ column: Column) -> Binding<Bool> {
@@ -339,28 +419,40 @@ struct RenameView: View {
         _name = State(initialValue: model.entry.name)
     }
 
+    private var canSubmit: Bool {
+        let trimmed = name.trimmingCharacters(in: .whitespacesAndNewlines)
+        return !trimmed.isEmpty && trimmed != model.entry.name && !trimmed.contains("/")
+    }
+
     var body: some View {
         VStack(alignment: .leading, spacing: 14) {
-            Text("重命名")
+            Text(L("重命名", "Rename"))
                 .font(.system(size: 13, weight: .semibold))
-            TextField("新名称", text: $name)
+            TextField(L("新名称", "New name"), text: $name)
                 .textFieldStyle(.roundedBorder)
                 .focused($focused)
                 .onSubmit { submit() }
+            if name.trimmingCharacters(in: .whitespacesAndNewlines).contains("/") {
+                Text(L("名称不能包含 “/”。", "The name cannot contain “/”."))
+                    .font(.system(size: 11))
+                    .foregroundColor(.red)
+            }
             HStack {
                 Spacer()
-                Button("取消") { browser.sheet = nil }
+                Button(L("取消", "Cancel")) { browser.sheet = nil }
                     .keyboardShortcut(.cancelAction)
-                Button("确定") { submit() }
+                Button(L("确定", "OK")) { submit() }
                     .keyboardShortcut(.defaultAction)
+                    .disabled(!canSubmit)
             }
         }
         .padding(18)
-        .frame(width: 420)
+        .frame(width: 440)
         .onAppear { focused = true }
     }
 
     private func submit() {
+        guard canSubmit else { return }
         let entry = model.entry
         browser.sheet = nil
         browser.performRename(entry, to: name)
@@ -382,21 +474,24 @@ struct CopyMoveView: View {
 
     var body: some View {
         VStack(alignment: .leading, spacing: 12) {
-            Text(model.isMove ? "移动到压缩包内的文件夹" : "复制到压缩包内的文件夹")
+            Text(model.isMove
+                 ? L("移动到压缩包内的文件夹", "Move to a folder inside the archive")
+                 : L("复制到压缩包内的文件夹", "Copy to a folder inside the archive"))
                 .font(.system(size: 13, weight: .semibold))
-            Text("目标文件夹（留空表示根目录）：")
+            Text(L("目标文件夹（留空表示根目录）：", "Target folder (leave empty for the archive root):"))
                 .font(.system(size: 11))
                 .foregroundColor(.secondary)
             TextField("", text: $destination)
                 .textFieldStyle(.roundedBorder)
-            Text("将把所选项目解包到临时目录，写入新位置后重新打包；大压缩包会较慢。")
+            Text(L("将把所选项目解包到临时目录，写入新位置后重新打包；大压缩包会较慢。",
+                   "The selection is extracted to a temporary folder, written to the new location and re-packed; large archives take longer."))
                 .font(.system(size: 11))
                 .foregroundColor(.secondary)
             HStack {
                 Spacer()
-                Button("取消") { browser.sheet = nil }
+                Button(L("取消", "Cancel")) { browser.sheet = nil }
                     .keyboardShortcut(.cancelAction)
-                Button(model.isMove ? "移动" : "复制") {
+                Button(model.isMove ? L("移动", "Move") : L("复制", "Copy")) {
                     let model = self.model
                     let target = destination.trimmingCharacters(in: .whitespaces)
                         .trimmingCharacters(in: CharacterSet(charactersIn: "/"))
@@ -407,7 +502,7 @@ struct CopyMoveView: View {
             }
         }
         .padding(18)
-        .frame(width: 460)
+        .frame(width: 480)
     }
 }
 
@@ -422,27 +517,28 @@ struct PasswordView: View {
 
     var body: some View {
         VStack(alignment: .leading, spacing: 12) {
-            Text("输入密码")
+            Text(L("输入密码", "Enter Password"))
                 .font(.system(size: 13, weight: .semibold))
             Text(model.archive.lastPathComponent)
                 .font(.system(size: 11))
                 .foregroundColor(.secondary)
                 .lineLimit(1)
                 .truncationMode(.middle)
-            SecureField("密码", text: $password)
+            SecureField(L("密码", "Password"), text: $password)
                 .textFieldStyle(.roundedBorder)
                 .focused($focused)
                 .onSubmit { submit() }
             HStack {
                 Spacer()
-                Button("取消") { browser.cancelPassword(model) }
+                Button(L("取消", "Cancel")) { browser.cancelPassword(model) }
                     .keyboardShortcut(.cancelAction)
-                Button("确定") { submit() }
+                Button(L("确定", "OK")) { submit() }
                     .keyboardShortcut(.defaultAction)
+                    .disabled(password.isEmpty)
             }
         }
         .padding(18)
-        .frame(width: 420)
+        .frame(width: 440)
         .onAppear { focused = true }
     }
 

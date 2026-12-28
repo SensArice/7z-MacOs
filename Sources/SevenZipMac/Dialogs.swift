@@ -3,6 +3,12 @@ import AppKit
 
 // MARK: - 表单行
 
+enum DialogMetrics {
+    /// 行标签宽度：英文标签更长，避免被截断
+    static var labelWidth: CGFloat { L10n.isEnglish ? 112 : 92 }
+    static var dialogWidth: CGFloat { L10n.isEnglish ? 640 : 580 }
+}
+
 struct DialogRow<Content: View>: View {
     var label: String
     @ViewBuilder var content: Content
@@ -12,7 +18,7 @@ struct DialogRow<Content: View>: View {
             Text(label)
                 .font(.system(size: 12))
                 .foregroundColor(.secondary)
-                .frame(width: 92, alignment: .trailing)
+                .frame(width: DialogMetrics.labelWidth, alignment: .trailing)
             content
                 .font(.system(size: 12))
         }
@@ -43,7 +49,7 @@ struct DialogHeader: View {
 }
 
 struct DialogFooter: View {
-    var confirmTitle: String = "确定"
+    var confirmTitle: String = L("确定", "OK")
     var confirmDisabled: Bool = false
     var onConfirm: () -> Void
     var onCancel: () -> Void
@@ -51,7 +57,7 @@ struct DialogFooter: View {
     var body: some View {
         HStack(spacing: 8) {
             Spacer()
-            Button("取消", action: onCancel)
+            Button(L("取消", "Cancel"), action: onCancel)
                 .keyboardShortcut(.cancelAction)
             Button(confirmTitle, action: onConfirm)
                 .keyboardShortcut(.defaultAction)
@@ -100,12 +106,13 @@ struct AddDialog: View {
     var body: some View {
         VStack(spacing: 0) {
             DialogHeader(
-                title: model.addingToExisting ? "添加到压缩包" : "创建压缩包",
-                subtitle: "来源：\(model.sources.count) 项 · \(model.baseDir.path)"
+                title: model.addingToExisting ? L("添加到压缩包", "Add to Archive") : L("创建压缩包", "Create Archive"),
+                subtitle: LF("来源：%d 项 · %@", "Source: %d items · %@",
+                             model.sources.count, model.baseDir.path as NSString)
             )
 
             VStack(alignment: .leading, spacing: 10) {
-                DialogRow(label: "压缩包:") {
+                DialogRow(label: L("压缩包:", "Archive:")) {
                     HStack(spacing: 6) {
                         TextField("", text: $archivePath)
                             .textFieldStyle(.roundedBorder)
@@ -114,7 +121,7 @@ struct AddDialog: View {
                     }
                 }
 
-                DialogRow(label: "格式:") {
+                DialogRow(label: L("格式:", "Format:")) {
                     HStack(spacing: 8) {
                         Picker("", selection: $format) {
                             ForEach(["7z", "zip", "tar", "wim"], id: \.self) { Text($0).tag($0) }
@@ -125,20 +132,21 @@ struct AddDialog: View {
                     }
                 }
 
-                DialogRow(label: "压缩等级:") {
+                DialogRow(label: L("压缩等级:", "Level:")) {
                     Picker("", selection: $level) {
-                        Text("仅存储").tag(0)
-                        Text("最快").tag(1)
-                        Text("快速").tag(3)
-                        Text("标准").tag(5)
-                        Text("最大").tag(7)
-                        Text("极限").tag(9)
+                        Text(L("仅存储", "Store")).tag(0)
+                        Text(L("最快", "Fastest")).tag(1)
+                        Text(L("快速", "Fast")).tag(3)
+                        Text(L("标准", "Normal")).tag(5)
+                        Text(L("最大", "Maximum")).tag(7)
+                        Text(L("极限", "Ultra")).tag(9)
                     }
                     .labelsHidden()
                     .frame(width: 160)
+                    .disabled(format == "tar")
                 }
 
-                DialogRow(label: "压缩方法:") {
+                DialogRow(label: L("压缩方法:", "Method:")) {
                     Picker("", selection: $method) {
                         ForEach(methods, id: \.self) { Text($0).tag($0) }
                     }
@@ -147,7 +155,7 @@ struct AddDialog: View {
                 }
 
                 if format == "7z" {
-                    DialogRow(label: "字典大小:") {
+                    DialogRow(label: L("字典大小:", "Dictionary:")) {
                         Picker("", selection: $dictionary) {
                             ForEach(["64k", "256k", "1m", "4m", "16m", "64m", "256m", "1g"], id: \.self) {
                                 Text($0).tag($0)
@@ -157,7 +165,7 @@ struct AddDialog: View {
                         .frame(width: 120)
                     }
 
-                    DialogRow(label: "单词大小:") {
+                    DialogRow(label: L("单词大小:", "Word size:")) {
                         Picker("", selection: $wordSize) {
                             ForEach([32, 64, 128, 192, 273], id: \.self) { Text("\($0)").tag($0) }
                         }
@@ -165,17 +173,17 @@ struct AddDialog: View {
                         .frame(width: 120)
                     }
 
-                    DialogRow(label: "固实块:") {
+                    DialogRow(label: L("固实块:", "Solid block:")) {
                         Picker("", selection: $solid) {
-                            Text("开").tag("on")
-                            Text("关").tag("off")
+                            Text(L("开", "On")).tag("on")
+                            Text(L("关", "Off")).tag("off")
                         }
                         .labelsHidden()
                         .frame(width: 120)
                     }
                 }
 
-                DialogRow(label: "线程数:") {
+                DialogRow(label: L("线程数:", "Threads:")) {
                     HStack(spacing: 6) {
                         TextField("", value: $threads, formatter: NumberFormatter())
                             .textFieldStyle(.roundedBorder)
@@ -187,16 +195,16 @@ struct AddDialog: View {
                 }
 
                 if model.addingToExisting {
-                    DialogRow(label: "更新模式:") {
+                    DialogRow(label: L("更新模式:", "Update mode:")) {
                         Picker("", selection: $updateMode) {
                             ForEach(UpdateMode.allCases) { Text($0.title).tag($0) }
                         }
                         .labelsHidden()
-                        .frame(width: 220)
+                        .frame(width: 230)
                     }
                 }
 
-                DialogRow(label: "密码:") {
+                DialogRow(label: L("密码:", "Password:")) {
                     HStack(spacing: 10) {
                         Group {
                             if showPassword {
@@ -207,27 +215,27 @@ struct AddDialog: View {
                         }
                         .textFieldStyle(.roundedBorder)
                         .frame(width: 200)
-                        Toggle("显示密码", isOn: $showPassword)
+                        Toggle(L("显示密码", "Show password"), isOn: $showPassword)
                             .toggleStyle(.checkbox)
                     }
                 }
 
                 if format == "7z" {
                     DialogRow(label: "") {
-                        Toggle("加密文件名", isOn: $encryptNames)
+                        Toggle(L("加密文件名", "Encrypt file names"), isOn: $encryptNames)
                             .toggleStyle(.checkbox)
                             .disabled(password.isEmpty)
                     }
                 }
 
                 HStack(alignment: .top, spacing: 8) {
-                    Text("跳过:")
+                    Text(L("跳过:", "Skip:"))
                         .font(.system(size: 12))
                         .foregroundColor(.secondary)
-                        .frame(width: 92, alignment: .trailing)
+                        .frame(width: DialogMetrics.labelWidth, alignment: .trailing)
                         .padding(.top, 2)
-                    LazyVGrid(columns: [GridItem(.fixed(160), alignment: .leading),
-                                        GridItem(.fixed(160), alignment: .leading)],
+                    LazyVGrid(columns: [GridItem(.fixed(168), alignment: .leading),
+                                        GridItem(.fixed(168), alignment: .leading)],
                               alignment: .leading, spacing: 5) {
                         ForEach(MacJunk.allCases) { junk in
                             Toggle(junk.title, isOn: Binding(
@@ -248,13 +256,13 @@ struct AddDialog: View {
 
             Spacer(minLength: 14)
 
-            DialogFooter(confirmTitle: model.addingToExisting ? "添加" : "创建") {
+            DialogFooter(confirmTitle: model.addingToExisting ? L("添加", "Add") : L("创建", "Create")) {
                 submit()
             } onCancel: {
                 browser.sheet = nil
             }
         }
-        .frame(width: 580)
+        .frame(width: DialogMetrics.dialogWidth)
         .onChange(of: format) { newFormat in
             if !methods.contains(method) {
                 method = methods.first ?? "Copy"
@@ -273,8 +281,8 @@ struct AddDialog: View {
         panel.nameFieldStringValue = (archivePath as NSString).lastPathComponent
         panel.directoryURL = URL(fileURLWithPath: (archivePath as NSString).deletingLastPathComponent)
         panel.canCreateDirectories = true
-        panel.message = "选择压缩包保存位置"
-        panel.prompt = "选择"
+        panel.message = L("选择压缩包保存位置", "Choose where to save the archive")
+        panel.prompt = L("选择", "Choose")
         if panel.runModal() == .OK, let url = panel.url {
             archivePath = url.path
         }
@@ -323,15 +331,18 @@ struct ExtractDialog: View {
     }
 
     private var itemDescription: String {
-        model.items.isEmpty ? "全部项目" : "已选择 \(model.items.count) 个项目"
+        model.items.isEmpty
+            ? L("全部项目", "all items")
+            : LF("已选择 %d 个项目", "%d items selected", model.items.count)
     }
 
     var body: some View {
         VStack(spacing: 0) {
-            DialogHeader(title: "提取", subtitle: "\(model.archive.lastPathComponent) · \(itemDescription)")
+            DialogHeader(title: L("提取", "Extract"),
+                         subtitle: "\(model.archive.lastPathComponent) · \(itemDescription)")
 
             VStack(alignment: .leading, spacing: 10) {
-                DialogRow(label: "解压到:") {
+                DialogRow(label: L("解压到:", "Extract to:")) {
                     HStack(spacing: 6) {
                         TextField("", text: $destination)
                             .textFieldStyle(.roundedBorder)
@@ -340,15 +351,15 @@ struct ExtractDialog: View {
                     }
                 }
 
-                DialogRow(label: "覆盖模式:") {
+                DialogRow(label: L("覆盖模式:", "Overwrite:")) {
                     Picker("", selection: $overwrite) {
                         ForEach(OverwriteMode.allCases) { Text($0.title).tag($0) }
                     }
                     .labelsHidden()
-                    .frame(width: 240)
+                    .frame(width: 260)
                 }
 
-                DialogRow(label: "密码:") {
+                DialogRow(label: L("密码:", "Password:")) {
                     HStack(spacing: 10) {
                         Group {
                             if showPassword {
@@ -359,13 +370,14 @@ struct ExtractDialog: View {
                         }
                         .textFieldStyle(.roundedBorder)
                         .frame(width: 200)
-                        Toggle("显示密码", isOn: $showPassword)
+                        Toggle(L("显示密码", "Show password"), isOn: $showPassword)
                             .toggleStyle(.checkbox)
                     }
                 }
 
                 DialogRow(label: "") {
-                    Toggle("消除重复的根文件夹", isOn: $eliminateDuplicate)
+                    Toggle(L("消除重复的根文件夹", "Eliminate duplicate root folder"),
+                           isOn: $eliminateDuplicate)
                         .toggleStyle(.checkbox)
                         .disabled(!model.items.isEmpty)
                 }
@@ -374,7 +386,7 @@ struct ExtractDialog: View {
 
             Spacer(minLength: 14)
 
-            DialogFooter(confirmTitle: "提取") {
+            DialogFooter(confirmTitle: L("提取", "Extract")) {
                 let url = URL(fileURLWithPath: (destination as NSString).expandingTildeInPath)
                 browser.sheet = nil
                 browser.performExtract(
@@ -389,7 +401,7 @@ struct ExtractDialog: View {
                 browser.sheet = nil
             }
         }
-        .frame(width: 580)
+        .frame(width: DialogMetrics.dialogWidth)
     }
 
     private func chooseDestination() {
@@ -398,8 +410,8 @@ struct ExtractDialog: View {
         panel.canChooseDirectories = true
         panel.canCreateDirectories = true
         panel.allowsMultipleSelection = false
-        panel.message = "选择解压目标文件夹"
-        panel.prompt = "选择"
+        panel.message = L("选择解压目标文件夹", "Choose the destination folder")
+        panel.prompt = L("选择", "Choose")
         panel.directoryURL = URL(fileURLWithPath: (destination as NSString).expandingTildeInPath)
         if panel.runModal() == .OK, let url = panel.url {
             destination = url.path

@@ -35,6 +35,15 @@ final class Browser: ObservableObject {
             defaults.set(visibleColumns.map(\.rawValue), forKey: "visibleColumns")
         }
     }
+    /// 界面语言；改动后立即持久化，并由 SwiftUI 重新渲染整棵树
+    @Published var language: AppLanguage {
+        didSet { L10n.setting = language }
+    }
+
+    /// 默认显示的列，对齐 Windows 版 7-Zip 的初始视图（不含创建/访问时间、加密）
+    static let defaultColumns: Set<Column> = [
+        .name, .size, .packedSize, .modified, .attributes, .crc, .method, .block, .comment
+    ]
 
     var passwords: [String: String] = [:]
     private var loadToken = UUID()
@@ -50,6 +59,7 @@ final class Browser: ObservableObject {
 
     init() {
         location = .folder(FileManager.default.homeDirectoryForCurrentUser)
+        language = L10n.setting
         showGrid = UserDefaults.standard.object(forKey: "showGrid") as? Bool ?? false
         showIcons = UserDefaults.standard.object(forKey: "showIcons") as? Bool ?? true
         confirmDelete = UserDefaults.standard.object(forKey: "confirmDelete") as? Bool ?? true
@@ -62,9 +72,9 @@ final class Browser: ObservableObject {
         }
         if let stored = UserDefaults.standard.array(forKey: "visibleColumns") as? [String] {
             let cols = Set(stored.compactMap { Column(rawValue: $0) })
-            visibleColumns = cols.isEmpty ? Set(Column.allCases) : cols
+            visibleColumns = cols.isEmpty ? Browser.defaultColumns : cols
         } else {
-            visibleColumns = Set(Column.allCases)
+            visibleColumns = Browser.defaultColumns
         }
         reload()
         cleanTemp()
@@ -101,14 +111,10 @@ final class Browser: ObservableObject {
         }
     }
 
+    /// 标题栏模仿 Windows 版：显示完整路径，末尾带程序名
     var windowTitle: String {
-        switch location {
-        case .folder(let url):
-            return url.lastPathComponent.isEmpty ? url.path : url.lastPathComponent
-        case .archive(let url, let inner):
-            let root = url.lastPathComponent
-            return inner.isEmpty ? root : root + "/" + inner
-        }
+        let path = displayPath
+        return path.isEmpty ? "7-Zip Mac" : path + " - 7-Zip Mac"
     }
 
     var canGoUp: Bool {
@@ -137,14 +143,16 @@ final class Browser: ObservableObject {
     var statusText: String {
         let count = entries.count
         let total = entries.reduce(UInt64(0)) { $0 + ($1.size ?? 0) }
-        return "\(count) 个对象, \(Fmt.grouped(total)) 字节"
+        return LF("%d 个对象, %@ 字节", "%d objects, %@ bytes",
+                  count, Fmt.grouped(total) as NSString)
     }
 
     var selectionText: String {
         let sel = selectedEntries
         guard !sel.isEmpty else { return "" }
         let total = sel.reduce(UInt64(0)) { $0 + ($1.size ?? 0) }
-        return "已选择 \(sel.count) 个对象, \(Fmt.grouped(total)) 字节"
+        return LF("已选择 %d 个对象, %@ 字节", "Selected %d objects, %@ bytes",
+                  sel.count, Fmt.grouped(total) as NSString)
     }
 
     // MARK: 读取目录
@@ -249,8 +257,10 @@ final class Browser: ObservableObject {
                 } else {
                     self.entries = []
                     self.dialog = .info(
-                        "无法打开压缩包",
-                        "“\(url.lastPathComponent)” 不是压缩包，或者文件已损坏。\n\n\(SevenZip.tail(result.output))")
+                        L("无法打开压缩包", "Cannot open archive"),
+                        LF("“%@” 不是压缩包，或者文件已损坏。\n\n%@",
+                           "“%@” is not an archive, or the file is damaged.\n\n%@",
+                           url.lastPathComponent as NSString, SevenZip.tail(result.output) as NSString))
                 }
             }
         }
@@ -424,8 +434,8 @@ final class Browser: ObservableObject {
         panel.canChooseFiles = true
         panel.canChooseDirectories = false
         panel.allowsMultipleSelection = false
-        panel.message = "选择压缩包"
-        panel.prompt = "打开"
+        panel.message = L("选择压缩包", "Choose an archive")
+        panel.prompt = L("打开", "Open")
         if panel.runModal() == .OK, let url = panel.url {
             openArchive(at: url)
         }
@@ -469,7 +479,7 @@ final class Browser: ObservableObject {
                 }
             }
         }
-        dialog = .info("路径不存在", path)
+        dialog = .info(L("路径不存在", "Path not found"), path)
     }
 
     func ancestorLocations() -> [(String, Location)] {
@@ -532,9 +542,10 @@ final class Browser: ObservableObject {
         args.append("--")
         args.append(innerPath)
 
-        let task = ZipTask.start(title: "正在打开", arguments: args) { [weak self] t in
+        let task = ZipTask.start(title: L("正在打开", "Opening"), arguments: args) { [weak self] t in
             guard t.state == .succeeded || t.state == .warning else {
-                self?.dialog = .info("打开失败", t.lastError ?? "7-Zip 退出代码 \(t.exitCode)")
+                self?.dialog = .info(L("打开失败", "Open failed"),
+                                     t.lastError ?? LF("7-Zip 退出代码 %d", "7-Zip exit code %d", t.exitCode))
                 return
             }
             let target = temp.appendingPathComponent(innerPath)
@@ -571,7 +582,8 @@ final class Browser: ObservableObject {
             if refresh { self.reload() }
             completion?(t)
             if t.state == .failed {
-                self.dialog = .info("操作失败", t.lastError ?? "7-Zip 退出代码 \(t.exitCode)")
+                self.dialog = .info(L("操作失败", "Operation failed"),
+                                    t.lastError ?? LF("7-Zip 退出代码 %d", "7-Zip exit code %d", t.exitCode))
             }
         }
         currentTask = task

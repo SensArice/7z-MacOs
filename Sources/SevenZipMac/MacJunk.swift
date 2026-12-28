@@ -31,7 +31,7 @@ enum MacJunk: String, CaseIterable, Identifiable {
         switch self {
         case .dsStore: return ".DS_Store"
         case .appleDoubleDir: return "__MACOSX"
-        case .appleDouble: return "._*（AppleDouble）"
+        case .appleDouble: return L("._*（AppleDouble）", "._* (AppleDouble)")
         case .spotlight: return ".Spotlight-V100"
         case .trashes: return ".Trashes"
         case .fseventsd: return ".fseventsd"
@@ -42,14 +42,25 @@ enum MacJunk: String, CaseIterable, Identifiable {
 
     var note: String {
         switch self {
-        case .dsStore: return "访达的文件夹显示设置，几乎每个目录都有"
-        case .appleDoubleDir: return "压缩包解压时生成的资源分支目录"
-        case .appleDouble: return "U 盘/网络盘上的资源分支附属文件"
-        case .spotlight: return "Spotlight 索引数据"
-        case .trashes: return "外置卷的废纸篓"
-        case .fseventsd: return "文件系统事件日志"
-        case .temporaryItems: return "临时交换目录"
-        case .apdisk: return "磁盘共享缓存"
+        case .dsStore:
+            return L("访达的文件夹显示设置，几乎每个目录都有",
+                     "Finder folder view settings, present in nearly every folder")
+        case .appleDoubleDir:
+            return L("压缩包解压时生成的资源分支目录",
+                     "Resource-fork folder created when extracting archives")
+        case .appleDouble:
+            return L("U 盘/网络盘上的资源分支附属文件",
+                     "Resource-fork companions written to USB drives and network shares")
+        case .spotlight:
+            return L("Spotlight 索引数据", "Spotlight index data")
+        case .trashes:
+            return L("外置卷的废纸篓", "Trash folder on external volumes")
+        case .fseventsd:
+            return L("文件系统事件日志", "File system event log")
+        case .temporaryItems:
+            return L("临时交换目录", "Temporary exchange folder")
+        case .apdisk:
+            return L("磁盘共享缓存", "Disk sharing cache")
         }
     }
 

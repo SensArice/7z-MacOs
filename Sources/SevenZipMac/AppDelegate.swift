@@ -33,23 +33,65 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
             let windows = NSApp.windows.filter { $0.isVisible && ($0.contentView?.bounds.width ?? 0) > 100 }
             let base = (out as NSString).deletingPathExtension
             let ext = (out as NSString).pathExtension
+            AppDelegate.log("snapshot windows=\(windows.count)")
             for (index, window) in windows.enumerated() {
-                guard let view = window.contentView,
-                      let rep = view.bitmapImageRepForCachingDisplay(in: view.bounds) else { continue }
-                view.cacheDisplay(in: view.bounds, to: rep)
-                guard let data = rep.representation(using: .png, properties: [:]) else { continue }
                 let path = index == 0 ? out : "\(base)_\(index + 1).\(ext)"
-                try? data.write(to: URL(fileURLWithPath: path))
+                // 弹窗（sheet）的宿主视图本身不画背景，直接 cacheDisplay 会得到全透明 PNG，
+                // 在深色页面/预览里就变成"一整块黑"。这里先把系统窗口背景铺上再合成。
+                AppDelegate.snapshot(window: window, to: path)
             }
         }
+    }
+
+    /// 把窗口内容渲染成不透明 PNG：先铺窗口背景色，再叠视图位图。
+    static func snapshot(window: NSWindow, to path: String) {
+        guard let view = window.contentView else { return }
+        view.layoutSubtreeIfNeeded()
+        view.displayIfNeeded()
+        let bounds = view.bounds
+        guard bounds.width > 1, bounds.height > 1 else { return }
+        guard let rep = view.bitmapImageRepForCachingDisplay(in: bounds) else { return }
+        view.cacheDisplay(in: bounds, to: rep)
+
+        let size = bounds.size
+        let output = NSBitmapImageRep(bitmapDataPlanes: nil,
+                                      pixelsWide: Int(size.width),
+                                      pixelsHigh: Int(size.height),
+                                      bitsPerSample: 8,
+                                      samplesPerPixel: 4,
+                                      hasAlpha: true,
+                                      isPlanar: false,
+                                      colorSpaceName: .deviceRGB,
+                                      bytesPerRow: 0,
+                                      bitsPerPixel: 0)
+        guard let output else { return }
+        NSGraphicsContext.saveGraphicsState()
+        if let ctx = NSGraphicsContext(bitmapImageRep: output) {
+            NSGraphicsContext.current = ctx
+            window.effectiveAppearance.performAsCurrentDrawingAppearance {
+                NSColor.windowBackgroundColor.setFill()
+                NSBezierPath(rect: NSRect(origin: .zero, size: size)).fill()
+                let image = NSImage(size: size)
+                image.addRepresentation(rep)
+                image.draw(in: NSRect(origin: .zero, size: size),
+                           from: .zero, operation: .sourceOver, fraction: 1.0)
+            }
+            ctx.flushGraphics()
+        }
+        NSGraphicsContext.restoreGraphicsState()
+        guard let data = output.representation(using: .png, properties: [:]) else { return }
+        try? data.write(to: URL(fileURLWithPath: path))
     }
 
     /// 调试用：SZ_DEMO=add|extract|options|info|about|rename|copymove 自动打开对应弹窗，配合 SZ_SNAPSHOT 截图。
     static func runDemoIfNeeded(_ browser: Browser) {
         guard let demo = ProcessInfo.processInfo.environment["SZ_DEMO"] else { return }
         Self.log("demo=\(demo)")
+        if let path = ProcessInfo.processInfo.environment["SZ_OPEN"] {
+            browser.openArchive(at: URL(fileURLWithPath: path))
+        }
         DispatchQueue.main.asyncAfter(deadline: .now() + 1.0) {
-            if ["rename", "copymove", "properties"].contains(demo), browser.selection.isEmpty {
+            if ["rename", "copymove", "properties", "extract"].contains(demo), browser.selection.isEmpty {
                 let first = browser.entries.first(where: { $0.kind != .folder }) ?? browser.entries.first
                 if let first { browser.selection = [first.id] }
             }

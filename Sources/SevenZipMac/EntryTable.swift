@@ -24,7 +24,7 @@ struct EntryTable: NSViewRepresentable {
     @Binding var selection: Set<String>
     var onOpen: (Entry) -> Void
     var onSort: (Column, Bool) -> Void
-    var menuActions: () -> [MenuAction]
+    var onMenuActions: () -> [MenuAction]
     var onDropFiles: ([URL]) -> Void
     var onGoUp: () -> Void
     var onDeleteKey: () -> Void
@@ -59,21 +59,12 @@ struct EntryTable: NSViewRepresentable {
         table.onDeleteKey = { [weak coordinator = context.coordinator] in coordinator?.parent.onDeleteKey() }
         table.onOpenKey = { [weak coordinator = context.coordinator] in coordinator?.openSelectedRow() }
 
-        for col in Column.allCases {
-            let c = NSTableColumn(identifier: NSUserInterfaceItemIdentifier(col.rawValue))
-            c.title = col.title
-            c.width = col.defaultWidth
-            c.minWidth = 36
-            c.maxWidth = 1200
-            c.headerCell.alignment = col.alignment
-            c.sortDescriptorPrototype = NSSortDescriptor(key: col.rawValue, ascending: true)
-            table.addTableColumn(c)
-        }
 
         let scroll = NSScrollView()
         scroll.documentView = table
         scroll.hasVerticalScroller = true
-        scroll.hasHorizontalScroller = true
+        // 列宽已按可视宽度铺满，关掉横向滚动条避免 1~2px 溢出时的多余滚动条
+        scroll.hasHorizontalScroller = false
         scroll.autohidesScrollers = true
         scroll.borderType = .noBorder
         scroll.drawsBackground = true
@@ -82,20 +73,28 @@ struct EntryTable: NSViewRepresentable {
 
         context.coordinator.tableView = table
         context.coordinator.entries = entries
+        scroll.contentView.postsFrameChangedNotifications = true
+        context.coordinator.observeClipResize(scroll.contentView)
         context.coordinator.apply(visibleColumns: visibleColumns, showGrid: showGrid)
+        context.coordinator.debugDumpWidths("make")
         return scroll
     }
 
     func updateNSView(_ scroll: NSScrollView, context: Context) {
         let coordinator = context.coordinator
         coordinator.parent = self
+        coordinator.applyTitles()
         coordinator.apply(visibleColumns: visibleColumns, showGrid: showGrid)
         if coordinator.entries != entries {
             coordinator.entries = entries
             coordinator.tableView?.reloadData()
+            coordinator.fillRemainderWidth()
         }
         coordinator.applySelection(selection)
         coordinator.applySort(column: sortColumn, ascending: sortAscending)
+        coordinator.fitWidthsIfNeeded()
+        coordinator.fillRemainderWidth()
+        coordinator.debugDumpWidths("update")
     }
 
     // MARK: Coordinator
@@ -107,6 +106,8 @@ struct EntryTable: NSViewRepresentable {
 
         private var menuHandlers: [Int: () -> Void] = [:]
         private var isApplyingSelection = false
+        private var didFitWidths = false
+        private var lastLanguageIsEnglish = L10n.isEnglish
         private var isApplyingSort = false
         private var currentSort: (Column, Bool)?
 
@@ -257,15 +258,112 @@ struct EntryTable: NSViewRepresentable {
 
         // MARK: 显示项
 
-        func apply(visibleColumns: [Column], showGrid: Bool) {
+        /// 语言切换后同步列头文字与默认列宽（用户手动拖过的列宽保留）
+        func debugDumpWidths(_ tag: String) {
+            guard ProcessInfo.processInfo.environment["SZ_DEBUG_COLUMNS"] != nil,
+                  let table = tableView else { return }
+            let cols = table.tableColumns.map { "\($0.identifier.rawValue)=\(Int($0.width))/\($0.isHidden ? "H" : "V")" }.joined(separator: " ")
+            AppDelegate.log("[\(tag)] bounds=\(Int(table.bounds.width)) rows=\(table.numberOfRows) entries=\(entries.count) frame=\(Int(table.frame.height)) \(cols)")
+        }
+
+        /// 语言切换后同步列头文字；语言变了就按新语言的默认宽度重排一次
+        func applyTitles() {
             guard let tableView else { return }
-            let visible = Set(visibleColumns)
             for column in tableView.tableColumns {
                 guard let model = Column(rawValue: column.identifier.rawValue) else { continue }
-                let hidden = !visible.contains(model)
-                if column.isHidden != hidden {
-                    column.isHidden = hidden
+                if column.title != model.title {
+                    column.title = model.title
                 }
+            }
+            if didFitWidths && lastLanguageIsEnglish != L10n.isEnglish {
+                resetWidths()
+            }
+            lastLanguageIsEnglish = L10n.isEnglish
+        }
+
+        /// 按当前语言的默认宽度重排各列，并把剩余宽度补给“名称”列，避免右侧留白
+        func resetWidths() {
+            guard let table = tableView, table.bounds.width > 300 else { return }
+            var total: CGFloat = 0
+            for column in table.tableColumns {
+                guard let model = Column(rawValue: column.identifier.rawValue) else { continue }
+                column.width = model.defaultWidthForLanguage
+                total += column.width
+            }
+            if let name = table.tableColumn(withIdentifier: NSUserInterfaceItemIdentifier(Column.name.rawValue)),
+               table.bounds.width > total {
+                name.width += table.bounds.width - total - 2
+            }
+            didFitWidths = true
+            lastLanguageIsEnglish = L10n.isEnglish
+        }
+
+        func fitWidthsIfNeeded() {
+            guard !didFitWidths else { return }
+            resetWidths()
+        }
+
+        private var clipObserver: NSObjectProtocol?
+
+        func observeClipResize(_ clip: NSClipView) {
+            clipObserver = NotificationCenter.default.addObserver(
+                forName: NSView.frameDidChangeNotification,
+                object: clip,
+                queue: .main
+            ) { [weak self] _ in
+                self?.fillRemainderWidth()
+            }
+        }
+
+        deinit {
+            if let clipObserver { NotificationCenter.default.removeObserver(clipObserver) }
+        }
+
+        /// 窗口宽度变化后把剩余宽度补到“名称”列，让表格宽度正好等于可视宽度，
+        /// 避免右侧空白与多余的横向滚动条。
+        func fillRemainderWidth() {
+            guard let tableView, let scroll = tableView.enclosingScrollView else { return }
+            let visibleWidth = scroll.contentView.bounds.width
+            guard visibleWidth > 40,
+                  let name = tableView.tableColumns.first(where: { $0.identifier.rawValue == Column.name.rawValue })
+            else { return }
+            var spacing: CGFloat = 0
+            for column in tableView.tableColumns { spacing += column.width }
+            spacing = tableView.intercellSpacing.width * CGFloat(tableView.tableColumns.count)
+            let others = tableView.tableColumns.reduce(CGFloat(0)) { $0 + ($1 === name ? 0 : $1.width) }
+            name.width = max(160, visibleWidth - spacing - others)
+            // 表格自身宽度随可视宽度收敛，避免 1~2px 溢出引发的横向滚动条
+            if abs(tableView.frame.width - visibleWidth) > 0.5 {
+                var frame = tableView.frame
+                frame.size.width = visibleWidth
+                tableView.frame = frame
+            }
+            tableView.needsDisplay = true
+            tableView.headerView?.needsDisplay = true
+        }
+
+        func apply(visibleColumns: [Column], showGrid: Bool) {
+            guard let tableView else { return }
+            let desired = Column.allCases.filter { visibleColumns.contains($0) }
+            let existing = tableView.tableColumns.compactMap { Column(rawValue: $0.identifier.rawValue) }
+            if existing != desired {
+                for column in tableView.tableColumns {
+                    tableView.removeTableColumn(column)
+                }
+                for col in desired {
+                    let column = NSTableColumn(identifier: NSUserInterfaceItemIdentifier(col.rawValue))
+                    column.title = col.title
+                    column.width = col.defaultWidthForLanguage
+                    column.minWidth = 36
+                    column.maxWidth = 1200
+                    // 列头统一左对齐（与 Windows 资源管理器一致），单元格内容仍按列类型对齐
+                    column.headerCell.alignment = .left
+                    column.headerCell.lineBreakMode = .byTruncatingTail
+                    column.sortDescriptorPrototype = NSSortDescriptor(key: col.rawValue, ascending: true)
+                    tableView.addTableColumn(column)
+                }
+                didFitWidths = false
+                fitWidthsIfNeeded()
             }
             let mask: NSTableView.GridLineStyle = showGrid ? [.solidHorizontalGridLineMask] : []
             if tableView.gridStyleMask != mask {
@@ -296,7 +394,7 @@ struct EntryTable: NSViewRepresentable {
             menu.removeAllItems()
             menuHandlers.removeAll()
             var tag = 0
-            for action in parent.menuActions() {
+            for action in parent.onMenuActions() {
                 if action.separator {
                     menu.addItem(.separator())
                     continue
@@ -360,8 +458,13 @@ final class BrowserTableView: NSTableView {
 
     override func keyDown(with event: NSEvent) {
         switch event.keyCode {
-        case 51:          // delete / backspace：向上
-            onGoUp?()
+        case 51:          // delete / backspace
+            // ⌘⌫ 删除，裸 ⌫ 与 Windows 版一致地回到上级
+            if event.modifierFlags.contains(.command) {
+                onDeleteKey?()
+            } else {
+                onGoUp?()
+            }
         case 117:         // forward delete：删除
             onDeleteKey?()
         case 36, 76:      // return / enter：打开

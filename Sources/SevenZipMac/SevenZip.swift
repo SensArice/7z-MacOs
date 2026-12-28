@@ -137,7 +137,7 @@ final class SevenZip {
         do {
             try process.run()
         } catch {
-            return RunResult(status: -1, output: "无法启动 7zz：\(error.localizedDescription)")
+            return RunResult(status: -1, output: LF("无法启动 7zz：%@", "Cannot launch 7zz: %@", error.localizedDescription as NSString))
         }
         let data = pipe.fileHandleForReading.readDataToEndOfFile()
         process.waitUntilExit()
@@ -210,11 +210,11 @@ final class ZipTask: ObservableObject, Identifiable {
 
     var stateText: String {
         switch state {
-        case .running: return "正在处理…"
-        case .succeeded: return "已完成"
-        case .warning: return "已完成（有警告）"
-        case .failed: return "失败"
-        case .cancelled: return "已取消"
+        case .running: return L("正在处理…", "Working…")
+        case .succeeded: return L("已完成", "Completed")
+        case .warning: return L("已完成（有警告）", "Completed with warnings")
+        case .failed: return L("失败", "Failed")
+        case .cancelled: return L("已取消", "Cancelled")
         }
     }
 
@@ -356,7 +356,7 @@ final class ZipTask: ObservableObject, Identifiable {
             try process.run()
         } catch {
             DispatchQueue.main.async {
-                task.log += "无法启动 7zz：\(error.localizedDescription)\n"
+                task.log += LF("无法启动 7zz：%@\n", "Cannot launch 7zz: %@\n", error.localizedDescription as NSString)
                 task.lastError = error.localizedDescription
                 task.finish(-1)
                 task.onFinish?(task)
