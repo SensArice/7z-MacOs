@@ -322,10 +322,10 @@ struct RenameView: View {
                 .onSubmit { submit() }
             HStack {
                 Spacer()
-                Button("确定") { submit() }
-                    .keyboardShortcut(.defaultAction)
                 Button("取消") { browser.sheet = nil }
                     .keyboardShortcut(.cancelAction)
+                Button("确定") { submit() }
+                    .keyboardShortcut(.defaultAction)
             }
         }
         .padding(18)
@@ -367,6 +367,8 @@ struct CopyMoveView: View {
                 .foregroundColor(.secondary)
             HStack {
                 Spacer()
+                Button("取消") { browser.sheet = nil }
+                    .keyboardShortcut(.cancelAction)
                 Button(model.isMove ? "移动" : "复制") {
                     let model = self.model
                     let target = destination.trimmingCharacters(in: .whitespaces)
@@ -375,8 +377,6 @@ struct CopyMoveView: View {
                     browser.performCopyMove(model, destination: target)
                 }
                 .keyboardShortcut(.defaultAction)
-                Button("取消") { browser.sheet = nil }
-                    .keyboardShortcut(.cancelAction)
             }
         }
         .padding(18)
@@ -408,10 +408,10 @@ struct PasswordView: View {
                 .onSubmit { submit() }
             HStack {
                 Spacer()
-                Button("确定") { submit() }
-                    .keyboardShortcut(.defaultAction)
                 Button("取消") { browser.cancelPassword(model) }
                     .keyboardShortcut(.cancelAction)
+                Button("确定") { submit() }
+                    .keyboardShortcut(.defaultAction)
             }
         }
         .padding(18)

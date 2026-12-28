@@ -45,7 +45,12 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         guard let demo = ProcessInfo.processInfo.environment["SZ_DEMO"] else { return }
         Self.log("demo=\(demo)")
         DispatchQueue.main.asyncAfter(deadline: .now() + 1.0) {
+            if ["rename", "copymove", "properties"].contains(demo), browser.selection.isEmpty {
+                let first = browser.entries.first(where: { $0.kind != .folder }) ?? browser.entries.first
+                if let first { browser.selection = [first.id] }
+            }
             switch demo {
+            case "properties": browser.showInfo()
             case "add": browser.beginAdd()
             case "extract": browser.beginExtract()
             case "options": browser.showOptions()
