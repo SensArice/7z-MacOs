@@ -1,0 +1,76 @@
+# 7-Zip Mac
+
+macOS 上的 7-Zip 图形界面，用 SwiftUI 复刻 Windows 版 7-Zip 文件管理器的操作方式与布局；压缩与解压内核直接使用 7-Zip 官方源码编译出的命令行程序 `7zz`（子仓库 `7zip`，当前 tag `26.06`），不重写压缩算法，也不依赖任何第三方库。
+
+## 功能
+
+**浏览**
+
+- 左右都是同一套文件列表：本地目录、压缩包内部，双击即进入（压缩包直接以目录方式展开）。
+- 地址栏可手输路径回车跳转；右侧下拉箭头列出所有上级路径，点选任意一级直接跳过去。
+- 12 列详细信息：名称、大小、压缩后大小、修改时间、创建时间、访问时间、属性、CRC、方法、块、注释、加密；点表头排序，可拖动列宽。
+- 上一级（`Backspace`）、后退、刷新、Return 打开，⌘A 全选，方向键移动选择。
+- 压缩包内条目带 `/` 的路径会按目录层级折叠显示，与 Windows 版一致。
+
+**压缩包操作**
+
+- 添加 / 更新：`a` / `u`，格式（7z、zip、tar、gz、bz2、xz、wim、tar.gz 等）、压缩级别、方法（LZMA2/LZMA/PPMd/BZip2/Deflate/Deflate64/Copy）、字典大小、单词大小、固实块、线程数、加密（`-p` + `-mhe=on` 加密文件名）。
+- 提取：`x`，输出目录、覆盖策略（覆盖/跳过/重命名/自动重命名）、密码、仅提取所选条目。
+- 测试：`t`，列出错误条目。
+- 删除（包内 `d`）、重命名（`rn`）、复制/移动（解包到临时目录 → 重新打包，移动时删除原条目）。
+- 信息：压缩包属性、条目属性、CRC、方法、块、加密状态。
+- 所有长任务在后台线程跑，进度按 `-bsp1` 的百分比解析，状态栏显示当前任务与百分比。
+
+**交互细节**
+
+- 上排大图标工具栏：上移、添加、提取、测试、复制、移动、删除、信息。
+- 右键菜单按当前上下文给出可用操作；支持把文件/文件夹拖进窗口（在压缩包内拖入即添加）。
+- 密码记忆：一次输入后本次会话内复用。
+- 选项：显示网格、隐藏系统文件、显示时间精度等。
+
+## 构建
+
+需要 macOS 13+、Xcode 命令行工具（Swift 5.9+）。7-Zip 源码已作为子仓库放在 `7zip/`：
+
+```bash
+git submodule update --init --recursive      # 首次
+bash Scripts/build_7zz.sh                    # 编译 7zz（自动选 arm64 / x86_64）
+bash Scripts/build_app.sh                    # swift build -c release + 打包 + ad-hoc 签名
+open "build/7-Zip Mac.app"
+```
+
+`Scripts/build_app.sh` 会把 `7zz` 复制进 `Contents/Resources/`，把 `Resources/AppIcon.icns` 复制进 `Contents/Resources/`，写入 `Info.plist`，然后做 ad-hoc 签名（`codesign --sign -`）。分发给他人的机器上首次打开需右键 → 打开。
+
+调试时可以用环境变量指定 7zz 路径：`SEVENZIP_BIN=/path/to/7zz open -a "build/7-Zip Mac.app"`。
+
+## 目录结构
+
+```
+Package.swift                  SwiftPM 清单（可执行 target SevenZipMac）
+Sources/SevenZipMac/
+  Models.swift                 Entry / Column / 压缩格式 / 对话框载荷
+  SevenZip.swift               7zz 定位与调用、`l -slt` 解析、后台任务与进度
+  SheetModels.swift            各弹窗的数据模型与 AddOptions
+  Browser.swift                浏览状态机（目录/压缩包、排序、导航、选择）
+  Browser+Actions.swift        添加/提取/测试/删除/重命名/复制移动/信息、右键菜单、拖放
+  EntryTable.swift             NSTableView 封装（多列、排序、右键、键盘、拖放）
+  RootView.swift               工具栏、地址栏、状态栏、sheet/alert 分发、菜单栏
+  PathMenu.swift               用 NSMenu 实现父级路径下拉
+  Dialogs.swift                添加 / 提取对话框
+  Sheets.swift                 任务进度、信息、属性、选项、重命名、复制移动、密码
+Resources/Info.plist           应用信息
+Resources/AppIcon.icns         应用图标
+Scripts/build_7zz.sh           编译 7zz
+Scripts/build_app.sh           编译 + 打包 + 签名
+7zip/                          7-Zip 官方源码（子仓库，tag 26.06）
+```
+
+## 与 Windows 版的差异
+
+- 7-Zip 在 Windows 上是资源管理器式的两栏（上栏目录树、下栏文件列表）；这里沿用 Windows 版 7-Zip **文件管理器**的单列表布局，地址栏承担目录定位。
+- 压缩包内的复制/移动通过临时目录重新打包实现（7-Zip 命令行没有包内 `cp`/`mv`），大压缩包会慢一些，进度条会显示两个阶段。
+- 命令行版没有"添加后自动打开"之类的 GUI 状态，选项里的行为按本程序自身设置保存。
+
+## 许可
+
+界面代码为本项目所有；`7zip/` 子仓库是 Igor Pavlov 的 7-Zip 源码，遵循 GNU LGPL，其中 unRAR 代码受单独的 unRAR 许可限制，分发时请一并遵守。
