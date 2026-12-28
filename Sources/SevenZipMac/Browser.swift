@@ -107,7 +107,7 @@ final class Browser: ObservableObject {
         }
     }
 
-    var canAdd: Bool { folderURL != nil && !selection.isEmpty }
+    var canAdd: Bool { folderURL != nil || isArchive }
     var canExtract: Bool { isArchive || selectedArchives.count == 1 }
     var canTest: Bool { canExtract }
     var canDelete: Bool { !selection.isEmpty }

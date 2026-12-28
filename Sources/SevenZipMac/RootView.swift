@@ -33,6 +33,8 @@ struct RootView: View {
         .frame(minWidth: 880, minHeight: 480)
         .navigationTitle(browser.windowTitle)
         .onAppear {
+            AppDelegate.browser = browser
+            AppDelegate.runDemoIfNeeded(browser)
             pathText = browser.displayPath
             NSApp.activate(ignoringOtherApps: true)
         }
@@ -301,6 +303,7 @@ struct AppCommands: Commands {
 
 @main
 struct SevenZipMacApp: App {
+    @NSApplicationDelegateAdaptor(AppDelegate.self) private var appDelegate
     @StateObject private var browser = Browser()
 
     init() {
@@ -308,7 +311,7 @@ struct SevenZipMacApp: App {
     }
 
     var body: some Scene {
-        WindowGroup("7-Zip") {
+        Window("7-Zip", id: "main") {
             RootView()
                 .environmentObject(browser)
         }

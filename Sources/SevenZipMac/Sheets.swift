@@ -92,7 +92,7 @@ struct InfoView: View {
                 VStack(alignment: .leading, spacing: 6) {
                     infoRow("项目数", "\(model.itemCount)")
                     ForEach(Array(model.props.enumerated()), id: \.offset) { item in
-                        infoRow(item.element.0, item.element.1)
+                        infoRow(Self.label(for: item.element.0), item.element.1)
                     }
                 }
                 .padding(.horizontal, 18)
@@ -109,6 +109,31 @@ struct InfoView: View {
             .padding(.vertical, 14)
         }
         .frame(width: 540)
+    }
+
+    /// 7zz 的 -slt 输出是英文字段名，这里按 Windows 版 7-Zip 的中文用语显示。
+    static func label(for key: String) -> String {
+        switch key {
+        case "Path": return "路径"
+        case "Type": return "类型"
+        case "Physical Size": return "物理大小"
+        case "Headers Size": return "头部大小"
+        case "Method": return "方法"
+        case "Solid": return "固实"
+        case "Blocks": return "块"
+        case "Size": return "大小"
+        case "Packed Size": return "压缩后大小"
+        case "Modified": return "修改时间"
+        case "Created": return "创建时间"
+        case "Accessed": return "访问时间"
+        case "Attributes": return "属性"
+        case "CRC": return "CRC"
+        case "Encrypted": return "加密"
+        case "Comment": return "注释"
+        case "Characteristics": return "特征"
+        case "Version": return "版本"
+        default: return key
+        }
     }
 
     private func infoRow(_ key: String, _ value: String) -> some View {

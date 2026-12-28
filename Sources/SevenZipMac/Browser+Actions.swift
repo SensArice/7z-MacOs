@@ -8,8 +8,25 @@ extension Browser {
     // MARK: 添加
 
     func beginAdd() {
+        // 压缩包内：先选外部文件，再添加到当前压缩包
+        if case .archive(let archive, _) = location {
+            let panel = NSOpenPanel()
+            panel.canChooseFiles = true
+            panel.canChooseDirectories = true
+            panel.allowsMultipleSelection = true
+            panel.prompt = "添加"
+            panel.message = "选择要添加到 “\(archive.lastPathComponent)” 的文件或文件夹"
+            if panel.runModal() == .OK, !panel.urls.isEmpty {
+                beginAdd(into: archive, sources: panel.urls)
+            }
+            return
+        }
         guard let dir = folderURL else { return }
-        let sources = selectedEntries.compactMap(\.url)
+        // 没有选中项时和 Windows 版一样，把当前文件夹里的全部对象打成包
+        var sources = selectedEntries.compactMap(\.url)
+        if sources.isEmpty {
+            sources = entries.compactMap(\.url)
+        }
         guard !sources.isEmpty else { return }
         let base = Self.commonDirectory(of: sources) ?? dir
         let baseName: String

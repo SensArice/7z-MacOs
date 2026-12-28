@@ -51,11 +51,11 @@ struct DialogFooter: View {
     var body: some View {
         HStack(spacing: 8) {
             Spacer()
+            Button("取消", action: onCancel)
+                .keyboardShortcut(.cancelAction)
             Button(confirmTitle, action: onConfirm)
                 .keyboardShortcut(.defaultAction)
                 .disabled(confirmDisabled)
-            Button("取消", action: onCancel)
-                .keyboardShortcut(.cancelAction)
         }
         .padding(.horizontal, 18)
         .padding(.vertical, 14)
@@ -186,13 +186,14 @@ struct AddDialog: View {
                     }
                 }
 
-                DialogRow(label: "更新模式:") {
-                    Picker("", selection: $updateMode) {
-                        ForEach(UpdateMode.allCases) { Text($0.title).tag($0) }
+                if model.addingToExisting {
+                    DialogRow(label: "更新模式:") {
+                        Picker("", selection: $updateMode) {
+                            ForEach(UpdateMode.allCases) { Text($0.title).tag($0) }
+                        }
+                        .labelsHidden()
+                        .frame(width: 220)
                     }
-                    .labelsHidden()
-                    .frame(width: 220)
-                    .disabled(!model.addingToExisting)
                 }
 
                 DialogRow(label: "密码:") {

@@ -2,6 +2,16 @@
 
 macOS 上的 7-Zip 图形界面，用 SwiftUI 复刻 Windows 版 7-Zip 文件管理器的操作方式与布局；压缩与解压内核直接使用 7-Zip 官方源码编译出的命令行程序 `7zz`（子仓库 `7zip`，当前 tag `26.06`），不重写压缩算法，也不依赖任何第三方库。
 
+## 界面
+
+![主界面](docs/screenshots/主界面.png)
+
+![压缩包浏览](docs/screenshots/压缩包浏览.png)
+
+| 添加 | 提取 |
+| --- | --- |
+| ![添加](docs/screenshots/添加压缩包.png) | ![提取](docs/screenshots/提取.png) |
+
 ## 功能
 
 **浏览**
@@ -41,7 +51,11 @@ open "build/7-Zip Mac.app"
 
 `Scripts/build_app.sh` 会把 `7zz` 复制进 `Contents/Resources/`，把 `Resources/AppIcon.icns` 复制进 `Contents/Resources/`，写入 `Info.plist`，然后做 ad-hoc 签名（`codesign --sign -`）。分发给他人的机器上首次打开需右键 → 打开。
 
-调试时可以用环境变量指定 7zz 路径：`SEVENZIP_BIN=/path/to/7zz open -a "build/7-Zip Mac.app"`。
+调试时可以用这些环境变量：
+
+- `SEVENZIP_BIN=/path/to/7zz`：指定 7zz 内核路径。
+- `SZ_SNAPSHOT=/tmp/ui.png`：启动后把窗口内容渲染成 PNG 再退出，用来无人值守检查界面。
+- `SZ_DEMO=add|extract|options|info|about`：配合 `SZ_SNAPSHOT` 自动打开对应对话框。
 
 ## 目录结构
 
