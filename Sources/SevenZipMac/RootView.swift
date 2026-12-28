@@ -122,7 +122,13 @@ struct RootView: View {
                     .contentShape(Rectangle())
             }
             .buttonStyle(.plain)
+            .disabled(!browser.canGoUp)
             .help(L("上级路径", "Parent folder"))
+            .overlay(alignment: .bottomTrailing) {
+                MenuAnchor()
+                    .frame(width: 1, height: 1)
+                    .allowsHitTesting(false)
+            }
 
             Button {
                 browser.reload()

@@ -1,4 +1,5 @@
 import AppKit
+import SwiftUI
 
 /// 用 AppKit 的 NSMenu 弹父级路径菜单。
 /// SwiftUI 的 Menu 在 macOS 26 上，菜单内容里读 @EnvironmentObject 的数据会触发
@@ -7,15 +8,19 @@ import AppKit
 final class MenuRelay: NSObject {
     static let shared = MenuRelay()
     private var handlers: [() -> Void] = []
+    /// 防止菜单还开着时被再次弹出（例如连点下拉三角），造成嵌套的模态循环。
+    private var isPopping = false
+    /// 菜单的锚点视图：菜单左上角贴着它出现，而不是跟着鼠标跑到别的显示器上去。
+    weak var anchor: NSView?
 
     @objc private func fire(_ sender: NSMenuItem) {
         guard sender.tag >= 0, sender.tag < handlers.count else { return }
         handlers[sender.tag]()
     }
 
-    /// 在鼠标当前位置弹出菜单；titles 为显示文本，actions 为同序回调。
+    /// 在锚点（没有锚点则鼠标位置）弹出菜单；titles 为显示文本，actions 为同序回调。
     func popUp(titles: [String], actions: [() -> Void]) {
-        guard !titles.isEmpty else { return }
+        guard !titles.isEmpty, !isPopping else { return }
         handlers = actions
         let menu = NSMenu()
         menu.autoenablesItems = false
@@ -30,6 +35,30 @@ final class MenuRelay: NSObject {
             }
             menu.addItem(item)
         }
-        menu.popUp(positioning: nil, at: NSEvent.mouseLocation, in: nil)
+        isPopping = true
+        defer {
+            isPopping = false
+            handlers.removeAll()
+        }
+        // 非活跃状态下 popUp 会把菜单吞掉且不报错，先激活自己。
+        if !NSApp.isActive { NSApp.activate(ignoringOtherApps: true) }
+        if let view = anchor, view.window != nil {
+            menu.popUp(positioning: nil, at: NSPoint(x: 0, y: 0), in: view)
+        } else {
+            menu.popUp(positioning: nil, at: NSEvent.mouseLocation, in: nil)
+        }
+    }
+}
+
+/// 1×1 的零干扰锚点，只是为了让菜单知道该贴在哪个位置弹出。
+struct MenuAnchor: NSViewRepresentable {
+    func makeNSView(context: Context) -> NSView {
+        let view = NSView(frame: .zero)
+        MenuRelay.shared.anchor = view
+        return view
+    }
+
+    func updateNSView(_ nsView: NSView, context: Context) {
+        MenuRelay.shared.anchor = nsView
     }
 }

@@ -486,12 +486,22 @@ final class Browser: ObservableObject {
         var result: [(String, Location)] = []
         switch location {
         case .folder(let url):
-            var current = url
-            while true {
-                result.append((current.path, .folder(current)))
-                let parent = current.deletingLastPathComponent()
-                if parent.path == current.path { break }
-                current = parent
+            // 只按字符串上溯，并且一到 "/" 就停。
+            // 原因：URL.deletingLastPathComponent() 对目录形式的 URL（绝对路径带结尾斜杠，
+            // 例如 FileManager.homeDirectoryForCurrentUser 给出的 file:///Users/xxx/）在
+            // 上溯到根之后不会停在 "/"，而是继续返回 "/.."、"/../.."、"/../../.."……
+            // 于是 "parent == current" 永远不成立，地址栏下拉三角一点就死循环，
+            // CPU 打满、内存一路涨到几个 GB，整个软件卡死。
+            var path = url.path
+            if path.isEmpty { path = "/" }
+            var steps = 0
+            while steps < 4096 {
+                steps += 1
+                result.append((path, .folder(URL(fileURLWithPath: path))))
+                if path == "/" { break }
+                let parent = (path as NSString).deletingLastPathComponent
+                if parent.isEmpty || parent == path { break }
+                path = parent
             }
         case .archive(let archive, let inner):
             let comps = inner.split(separator: "/").map(String.init)
